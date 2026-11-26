@@ -411,6 +411,10 @@ export default function ApplyPage() {
         body: JSON.stringify({
           ...formData,
           aadhaarNumber: formData.aadhaarNumber.replace(/\s/g, ''),
+          // The GSTIN lives in page state (FinancialDetails), so it was never submitted.
+          ...(formData.occupation === 'business' && gstinNumber.trim()
+            ? { gstinNumber: gstinNumber.trim().toUpperCase() }
+            : {}),
         }),
       });
       const data = await response.json();

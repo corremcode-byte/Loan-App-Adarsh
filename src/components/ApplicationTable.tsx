@@ -11,7 +11,29 @@ import { FileX2, Building2, Shield, ShieldCheck, ShieldX } from 'lucide-react';
 interface ApplicationTableProps {
   applications: Application[];
   onStatusChange: (id: string, status: 'approved' | 'rejected') => void;
+  /** The "Retry CRM sync" action (POST /api/applications/:id/crm-sync). */
+  onCrmRetry?: (id: string) => Promise<void>;
   loading?: boolean;
+}
+
+/** Sent / Pending / Failed badge for the application's push to the Lender CRM. */
+function getCrmBadge(app: Application) {
+  const status = app.crmSyncStatus || 'pending';
+  const configs = {
+    sent: { label: 'CRM: Sent', className: 'bg-green-50 text-green-800 border-green-200', dot: 'bg-green-500' },
+    pending: { label: 'CRM: Pending', className: 'bg-gray-50 text-gray-700 border-gray-200', dot: 'bg-gray-400' },
+    failed: { label: 'CRM: Failed', className: 'bg-red-50 text-red-800 border-red-200', dot: 'bg-red-500' },
+  } as const;
+  const cfg = configs[status] || configs.pending;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full border ${cfg.className}`}
+      title={status === 'failed' ? app.crmLastError || 'CRM sync failed' : undefined}
+    >
+      <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${cfg.dot}`} />
+      {cfg.label}
+    </span>
+  );
 }
 
 type BizVerificationStatus = 'verified_mca' | 'listed_bse' | 'pending' | 'not_found';
@@ -79,10 +101,23 @@ function renderBizVerificationCell(app: Application) {
 export default function ApplicationTable({
   applications,
   onStatusChange,
+  onCrmRetry,
   loading = false,
 }: ApplicationTableProps) {
   const [selectedApp, setSelectedApp] = useState<Application | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [crmRetryingId, setCrmRetryingId] = useState<string | null>(null);
+
+  const handleCrmRetry = async (id: string) => {
+    if (!onCrmRetry) return;
+    setCrmRetryingId(id);
+    try {
+      await onCrmRetry(id);
+    } finally {
+      setCrmRetryingId(null);
+      setSelectedApp(null);
+    }
+  };
 
   const handleStatusChange = async (status: 'approved' | 'rejected') => {
     if (!selectedApp) return;
@@ -196,6 +231,7 @@ export default function ApplicationTable({
                   'Score',
                   'Suggestion',
                   'Status',
+                  'CRM',
                   'Business Verification',
                   'Date',
                 ].map((header) => (
@@ -243,6 +279,21 @@ export default function ApplicationTable({
                   <td className="px-4 py-4 whitespace-nowrap">
                     {getStatusBadge(app.status)}
                   </td>
+                  <td className="px-4 py-4 whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      {getCrmBadge(app)}
+                      {app.crmSyncStatus === 'failed' && onCrmRetry && (
+                        <button
+                          type="button"
+                          className="text-xs font-semibold text-[#223265] underline disabled:opacity-50"
+                          disabled={crmRetryingId === app._id}
+                          onClick={(e) => { e.stopPropagation(); handleCrmRetry(app._id); }}
+                        >
+                          {crmRetryingId === app._id ? 'Retrying…' : 'Retry CRM sync'}
+                        </button>
+                      )}
+                    </div>
+                  </td>
                   <td className="px-4 py-4">{renderBizVerificationCell(app)}</td>
                   <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">
                     {formatDate(app.createdAt)}
@@ -278,6 +329,53 @@ export default function ApplicationTable({
               <div className="flex items-center gap-2">
                 {getSuggestionBadge(selectedApp.eligibilityStatus)}
                 {getStatusBadge(selectedApp.status)}
+                {getCrmBadge(selectedApp)}
+              </div>
+            </div>
+
+            {/* CRM sync */}
+            <div className="rounded-lg border border-gray-200 p-4 text-sm">
+              <div className="flex items-center justify-between gap-4">
+                <h4 className="font-medium text-gray-900">Lender CRM</h4>
+                {selectedApp.crmSyncStatus !== 'sent' && onCrmRetry && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    loading={crmRetryingId === selectedApp._id}
+                    onClick={() => handleCrmRetry(selectedApp._id)}
+                  >
+                    Retry CRM sync
+                  </Button>
+                )}
+              </div>
+              <div className="mt-2 space-y-1 text-gray-600">
+                {selectedApp.crmSyncStatus === 'sent' && (
+                  <p>
+                    Sent{selectedApp.crmSyncedAt ? ` on ${formatDate(selectedApp.crmSyncedAt)}` : ''}. CRM lead:{' '}
+                    <span className="font-mono text-gray-900">{selectedApp.crmLeadId}</span>
+                  </p>
+                )}
+                {selectedApp.crmSyncStatus === 'pending' && <p>Waiting to be sent to the CRM.</p>}
+                {selectedApp.crmSyncStatus === 'failed' && (
+                  <>
+                    <p>
+                      Not sent after {selectedApp.crmSyncAttempts || 0} attempt(s).{' '}
+                      {selectedApp.crmRetryable === false
+                        ? 'The CRM rejected the data, so it will not be retried automatically.'
+                        : 'It will be retried automatically.'}
+                    </p>
+                    {selectedApp.crmLastError && <p className="text-red-700">{selectedApp.crmLastError}</p>}
+                    {selectedApp.crmValidationErrors && Object.keys(selectedApp.crmValidationErrors).length > 0 && (
+                      <ul className="list-disc pl-5 text-red-700">
+                        {Object.entries(selectedApp.crmValidationErrors).map(([field, messages]) => (
+                          <li key={field}>
+                            <span className="font-mono">{field}</span>: {messages.join(' ')}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
               </div>
             </div>
 

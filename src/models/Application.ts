@@ -4,7 +4,10 @@ export interface IExistingLoan {
   loanType: string;
   outstandingAmount: number;
   emi: number;
+  tenure: 'monthly' | 'quarterly' | 'half-yearly' | 'yearly';
 }
+
+export type CrmSyncStatus = 'pending' | 'sent' | 'failed';
 
 export interface ICollateral {
   propertyType: 'residential' | 'commercial' | 'land' | 'vehicle' | 'gold' | 'other';
@@ -46,8 +49,10 @@ export interface IApplication extends Document {
   employerName: string;
   monthlyIncome: number;
   yearsOfExperience: number;
+  gstinNumber: string;
 
   // Loan History
+  hasExistingLoans: 'yes' | 'no' | '';
   existingLoans: IExistingLoan[];
 
   // Collateral Details (for secured loans)
@@ -61,12 +66,24 @@ export interface IApplication extends Document {
 
   // Calculated Fields
   expectedEMI: number;
+  cibilScore: number;
   eligibilityScore: number;
   eligibilityStatus: 'pending' | 'likely_approved' | 'likely_rejected';
 
   // Admin Fields
   status: 'pending' | 'approved' | 'rejected';
   adminNotes: string;
+
+  // CRM sync (src/lib/crmSync.ts)
+  crmLeadId: string | null;
+  crmSyncStatus: CrmSyncStatus;
+  crmSyncAttempts: number;
+  crmLastError: string;
+  crmSyncedAt: Date | null;
+  crmRetryable: boolean;
+  crmValidationErrors: Record<string, string[]> | null;
+  crmNextAttemptAt: Date | null;
+  crmSyncLockedUntil: Date | null;
 
   createdAt: Date;
   updatedAt: Date;
@@ -76,6 +93,12 @@ const ExistingLoanSchema = new Schema<IExistingLoan>({
   loanType: { type: String, required: true },
   outstandingAmount: { type: Number, required: true, min: 0, max: 5_00_00_00_000 },
   emi: { type: Number, required: true, min: 0 },
+  // How often the EMI is paid. The form always sets it; strict mode used to drop it silently.
+  tenure: {
+    type: String,
+    enum: ['monthly', 'quarterly', 'half-yearly', 'yearly'],
+    default: 'monthly',
+  },
 });
 
 const CollateralSchema = new Schema<ICollateral>({
@@ -147,8 +170,12 @@ const ApplicationSchema = new Schema<IApplication>(
     employerName: { type: String, required: true, maxlength: 50 },
     monthlyIncome: { type: Number, required: true, max: 5_00_00_000 },
     yearsOfExperience: { type: Number, required: true },
+    // Business applicants only. The financial step's GSTIN check is still a
+    // simulation (FinancialDetails.tsx), so this is the number as typed: unverified.
+    gstinNumber: { type: String, default: '', uppercase: true, trim: true, maxlength: 15 },
 
     // Loan History
+    hasExistingLoans: { type: String, enum: ['yes', 'no', ''], default: '' },
     existingLoans: { type: [ExistingLoanSchema], default: [] },
 
     // Collateral Details
@@ -162,6 +189,8 @@ const ApplicationSchema = new Schema<IApplication>(
 
     // Calculated Fields
     expectedEMI: { type: Number, default: 0 },
+    // Self-declared on the financial step (the form requires 700+). Strict mode used to drop it.
+    cibilScore: { type: Number, min: 0, max: 900 },
     eligibilityScore: { type: Number, default: 0 },
     eligibilityStatus: {
       type: String,
@@ -176,6 +205,22 @@ const ApplicationSchema = new Schema<IApplication>(
       default: 'pending',
     },
     adminNotes: { type: String, default: '' },
+
+    // CRM sync: every application is pushed to the Lender CRM intake
+    // (src/lib/crmSync.ts). Only the server sets these, never the request body.
+    crmLeadId: { type: String, default: null },
+    crmSyncStatus: { type: String, enum: ['pending', 'sent', 'failed'], default: 'pending', index: true },
+    crmSyncAttempts: { type: Number, default: 0 },
+    // Status code / reason only, never applicant data.
+    crmLastError: { type: String, default: '' },
+    crmSyncedAt: { type: Date, default: null },
+    // false after a CRM validation error (400/422): the cron stops retrying it.
+    crmRetryable: { type: Boolean, default: true },
+    // The CRM's field errors ({ field: [message] }), shown to the admin.
+    crmValidationErrors: { type: Schema.Types.Mixed, default: null },
+    crmNextAttemptAt: { type: Date, default: null },
+    // A short lease so two pushes of the same application never run at once.
+    crmSyncLockedUntil: { type: Date, default: null },
   },
   {
     timestamps: true,

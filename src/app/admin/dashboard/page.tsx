@@ -114,6 +114,21 @@ export default function AdminDashboard() {
     }
   };
 
+  // "Retry CRM sync": push this application to the Lender CRM now, then refresh its badge.
+  const handleCrmRetry = async (id: string) => {
+    try {
+      const response = await fetch(`/api/applications/${id}/crm-sync`, { method: 'POST' });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || data?.result?.outcome === 'failed') {
+        alert(`CRM sync did not go through: ${data?.result?.error || data?.error || 'see the application details'}`);
+      }
+    } catch (error) {
+      console.error('Error retrying CRM sync:', error);
+    } finally {
+      fetchApplications();
+    }
+  };
+
   const handleSignOut = () => {
     signOut({ callbackUrl: '/admin/login' });
   };
@@ -459,6 +474,7 @@ export default function AdminDashboard() {
           <ApplicationTable
             applications={filteredApplications}
             onStatusChange={handleStatusChange}
+            onCrmRetry={handleCrmRetry}
             loading={loading}
           />
         </Card>

@@ -1,9 +1,16 @@
 import mongoose from 'mongoose';
 import Admin from '../src/models/Admin';
+import { checkDbGuard } from '../src/lib/dbGuard';
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/loan-app';
 
 async function seedAdmin() {
+  // Never seed a remote database (e.g. an Atlas cluster) by accident.
+  const guard = checkDbGuard('seed');
+  if (!guard.allowed) {
+    console.error(`Refusing to seed: ${guard.reason}`);
+    process.exit(1);
+  }
   try {
     console.log('Connecting to MongoDB...');
     await mongoose.connect(MONGODB_URI);

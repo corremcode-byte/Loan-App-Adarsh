@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Admin from '@/models/Admin';
+import { checkDbGuard } from '@/lib/dbGuard';
 
 // GET /api/seed - Seeds the database with a default admin user (development only)
 export async function GET() {
@@ -9,6 +10,11 @@ export async function GET() {
       { error: 'Seed endpoint is only available in development' },
       { status: 503 }
     );
+  }
+  // Never seed a remote database (e.g. an Atlas cluster) by accident.
+  const guard = checkDbGuard('seed');
+  if (!guard.allowed) {
+    return NextResponse.json({ error: guard.reason }, { status: 503 });
   }
 
   try {

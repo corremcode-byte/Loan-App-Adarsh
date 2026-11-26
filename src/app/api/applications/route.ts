@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Application from '@/models/Application';
+import { stripServerOwnedFields } from '@/lib/serverOwnedFields';
 import { calculateEligibility } from '@/lib/eligibility';
+import { getCrmConfig } from '@/lib/crmClient';
+import { syncApplication } from '@/lib/crmSync';
+import { runAfterResponse } from '@/lib/afterResponse';
 import { calculateEMI } from '@/lib/emi';
 import { validateDOB } from '@/lib/dobValidation';
 import { requireAdminRole } from '@/lib/apiAuth';
@@ -33,7 +37,10 @@ export async function POST(request: Request) {
   try {
     await dbConnect();
 
-    const data = await request.json();
+    // Status, admin notes, eligibility and the CRM sync fields are the server's
+    // to set. A submitted crmSyncStatus: "sent" must never skip the CRM push.
+    const body = await request.json();
+    const data = body && typeof body === 'object' && !Array.isArray(body) ? stripServerOwnedFields(body) : body;
 
     // Bug 20: server-side DOB validation (calendar-accurate)
     if (data.dateOfBirth) {
@@ -137,8 +144,18 @@ export async function POST(request: Request) {
     data.eligibilityScore = eligibilityResult.score;
     data.eligibilityStatus = eligibilityResult.status;
 
-    // Create application
+    // Create application. It is saved first, as pending for the CRM.
+    data.crmSyncStatus = 'pending';
     const application = await Application.create(data);
+
+    // Then pushed to the Lender CRM AFTER the applicant has their answer: a
+    // CRM that is down or slow never shows up as an error here. A failed push
+    // is retried by POST /api/integrations/crm/retry. Without CRM config the
+    // application simply stays pending until it is configured.
+    if (getCrmConfig()) {
+      const id = String(application._id);
+      runAfterResponse('crm-push', () => syncApplication(id));
+    }
 
     return NextResponse.json({
       success: true,
