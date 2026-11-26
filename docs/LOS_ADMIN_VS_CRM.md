@@ -60,3 +60,17 @@
 - the "Team Login" links in the header and footer
 
 **One behaviour change applicants will notice:** the first name must use English letters (the CRM intake's rule; previously any script was accepted). Middle and last names still accept any script, since the CRM only checks their length. If Hindi-script first names are needed, the change belongs in the CRM's rule, and then LOS can follow.
+
+## Submitting the same form twice
+
+**One form gives one application.**
+- **The key:** the `/apply` wizard makes a `submissionKey` (a UUID) when it starts and keeps it in sessionStorage with the draft. It's sent with the application, and `POST /api/applications` stores it under a unique index (`src/lib/submissionKey.ts`).
+- **Same key sent again** (a double click, a retry after a timeout, the back button, a reload of the draft): LOS answers `200` with `alreadySubmitted: true` and the stored application's id and eligibility outcome.
+  - Nothing is stored again and nothing is pushed to the CRM again.
+  - Two requests with the same key at the same moment also give one application. The second one's files are removed again.
+- **Same key, different phone number:** `409`, and nothing about the stored application is returned.
+- **A key that isn't 16–64 letters, digits, `-` or `_`:** `400`.
+- **No key:** an application is stored each time, as before.
+- **The Submit button** is disabled while the request is in flight, and a second click before the page re-renders is ignored.
+
+**A new form from the same applicant** (a new key, so a new LOS application) still reaches the CRM. If the applicant's CRM lead is still open, the CRM joins the new application to that lead instead of opening a second one (CRM `docs/EXTERNAL_INTAKE.md` section 7a), and documents sent for it go to that lead.

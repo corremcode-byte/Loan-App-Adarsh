@@ -21,6 +21,7 @@ import { validateGSTIN } from '@/lib/gstinValidation';
 import {
   SIGNATURE_BYTES, allowedDocumentKinds, checkDocumentFile, checkDocumentSet, type DocumentKind,
 } from '@/lib/documentRules';
+import { isValidSubmissionKey, newSubmissionKey } from '@/lib/submissionKey';
 
 const initialFormData: ApplicationFormData = {
   phoneNumber: '',
@@ -76,7 +77,7 @@ const DRAFT_STORAGE_KEY = 'loanease_apply_draft';
 const DRAFT_VERSION = 'v1';
 const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
 
-function saveDraft(formData: ApplicationFormData): void {
+function saveDraft(formData: ApplicationFormData, submissionKey: string): void {
   if (!formData.phoneNumber) return;
   try {
     sessionStorage.setItem(
@@ -84,6 +85,9 @@ function saveDraft(formData: ApplicationFormData): void {
       JSON.stringify({
         _version: DRAFT_VERSION,
         _savedAt: Date.now(),
+        // This form's id (lib/submissionKey.ts): kept with the draft, so a
+        // reload and a resubmit of the same form still send the same key.
+        submissionKey,
         phoneNumber:       formData.phoneNumber,
         loanType:          formData.loanType,
         firstName:         formData.firstName,
@@ -239,6 +243,20 @@ function loadDraft(): Partial<ApplicationFormData> | null {
   }
 }
 
+/** The submission key saved with a still-valid draft, if any. */
+function loadDraftSubmissionKey(): string | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!d || d._version !== DRAFT_VERSION) return null;
+    if (typeof d._savedAt !== 'number' || Date.now() - d._savedAt > DRAFT_MAX_AGE_MS) return null;
+    return isValidSubmissionKey(d.submissionKey) ? d.submissionKey : null;
+  } catch {
+    return null;
+  }
+}
+
 function clearDraft(): void {
   try {
     sessionStorage.removeItem(DRAFT_STORAGE_KEY);
@@ -298,10 +316,18 @@ export default function ApplyPage() {
 
   // Prevents the save effect from recreating the draft after a successful submission
   const submittedRef = useRef(false);
+  // True while a submit request is in flight: a second click before React
+  // re-renders the disabled button is ignored.
+  const submittingRef = useRef(false);
+  // This form's submission key, made when the wizard starts (or restored with
+  // the draft). The server returns the stored application for a key it has
+  // already seen, so the same form is never stored or sent to the CRM twice.
+  const submissionKeyRef = useRef('');
 
   // Restore draft on mount. sessionStorage is not available during SSR, so this
   // runs only on the client after hydration.
   useEffect(() => {
+    submissionKeyRef.current = loadDraftSubmissionKey() || newSubmissionKey();
     const draft = loadDraft();
     if (!draft) return;
     setFormData({
@@ -318,7 +344,7 @@ export default function ApplyPage() {
   // Persist allowed fields on every formData change, unless already submitted
   useEffect(() => {
     if (submittedRef.current) return;
-    saveDraft(formData);
+    saveDraft(formData, submissionKeyRef.current);
   }, [formData]);
 
   // Warn before leaving a started, incomplete application
@@ -444,6 +470,9 @@ export default function ApplyPage() {
   };
 
   const handleSubmit = async () => {
+    if (submittingRef.current || submittedRef.current) return;
+    submittingRef.current = true;
+    if (!submissionKeyRef.current) submissionKeyRef.current = newSubmissionKey();
     setLoading(true);
     try {
       // One multipart request: the application as JSON, plus one part per document.
@@ -451,6 +480,7 @@ export default function ApplyPage() {
       body.append('application', JSON.stringify({
         ...formData,
         aadhaarNumber: formData.aadhaarNumber.replace(/\s/g, ''),
+        submissionKey: submissionKeyRef.current,
         // The GSTIN lives in page state (FinancialDetails), so it was never submitted.
         ...(formData.occupation === 'business' && gstinNumber.trim()
           ? { gstinNumber: gstinNumber.trim().toUpperCase() }
@@ -470,6 +500,9 @@ export default function ApplyPage() {
         setErrors(data.errors);
         setCurrentStep('documents');
         scrollToFirstError();
+      } else if (response.status === 409 && data.error) {
+        // This form was already submitted with another phone number.
+        alert(data.error);
       } else if (response.status === 413) {
         alert(data.error || 'Your documents are too large. Each file may be at most 5 MB.');
       } else {
@@ -479,6 +512,7 @@ export default function ApplyPage() {
       console.error('Error submitting application:', error);
       alert('An error occurred. Please try again.');
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
@@ -709,7 +743,7 @@ export default function ApplyPage() {
                     <Button variant="outline" onClick={() => setShowEligibility(false)} disabled={loading}>
                       Edit Application
                     </Button>
-                    <Button onClick={handleSubmit} loading={loading}>
+                    <Button onClick={handleSubmit} loading={loading} disabled={loading}>
                       Submit Application
                     </Button>
                   </div>

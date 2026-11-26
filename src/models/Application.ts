@@ -103,6 +103,11 @@ export interface IApplication extends Document {
   status: 'pending' | 'approved' | 'rejected';
   adminNotes: string;
 
+  // One id per filled-in form, made by the browser when the wizard starts
+  // (app/apply/page.tsx). The same key sent again returns this application
+  // instead of creating a second one. Absent on older applications.
+  submissionKey?: string;
+
   // CRM sync (src/lib/crmSync.ts)
   crmLeadId: string | null;
   crmSyncStatus: CrmSyncStatus;
@@ -259,6 +264,10 @@ const ApplicationSchema = new Schema<IApplication>(
     },
     adminNotes: { type: String, default: '' },
 
+    // The browser's id for this filled-in form (see IApplication). Unique
+    // when present (index below).
+    submissionKey: { type: String, default: undefined },
+
     // CRM sync: every application is pushed to the Lender CRM intake
     // (src/lib/crmSync.ts). Only the server sets these, never the request body.
     crmLeadId: { type: String, default: null },
@@ -285,6 +294,13 @@ const ApplicationSchema = new Schema<IApplication>(
 
 // The cron's document query: sent leads with a document still to send.
 ApplicationSchema.index({ crmSyncStatus: 1, 'documents.crmSyncStatus': 1 });
+
+// A double submit of one form can never store two applications. Partial, so
+// the applications saved before submissionKey existed (none set) are fine.
+ApplicationSchema.index(
+  { submissionKey: 1 },
+  { unique: true, partialFilterExpression: { submissionKey: { $type: 'string' } } }
+);
 
 export default mongoose.models.Application ||
   mongoose.model<IApplication>('Application', ApplicationSchema);

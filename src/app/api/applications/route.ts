@@ -14,7 +14,8 @@ import { parseApplicationRequest, type UploadedDocument } from '@/lib/applicatio
 import { checkDocumentSet, checkDocumentFile, detectDocumentType, extensionForType, type DocumentKind } from '@/lib/documentRules';
 import { saveDocument, deleteDocument } from '@/lib/documentStore';
 import { syncApplicationDocuments } from '@/lib/crmDocumentSync';
-import type { IApplicationDocument } from '@/models/Application';
+import type { IApplication, IApplicationDocument } from '@/models/Application';
+import { isValidSubmissionKey, isDuplicateSubmissionKeyError } from '@/lib/submissionKey';
 
 /** Per-kind problems with the uploaded files, keyed `document_<kind>` like the form's errors. */
 function checkUploadedDocuments(data: { loanType?: string; occupation?: string }, files: Partial<Record<DocumentKind, UploadedDocument>>) {
@@ -25,6 +26,33 @@ function checkUploadedDocuments(data: { loanType?: string; occupation?: string }
     if (problem) errors[`document_${kind}`] = problem;
   }
   return errors;
+}
+
+/**
+ * The answer when this form (its submissionKey) was already submitted: the
+ * stored application, as a success, with nothing stored or pushed again.
+ * Only for the same phone number, and only ids and the eligibility outcome:
+ * the key alone never reveals an application's details.
+ */
+function alreadySubmittedResponse(existing: IApplication, phoneNumber: unknown) {
+  if (existing.phoneNumber !== phoneNumber) {
+    return NextResponse.json(
+      { error: 'This form was already submitted with a different phone number. Reload the page to start a new application.' },
+      { status: 409 }
+    );
+  }
+  return NextResponse.json({
+    success: true,
+    alreadySubmitted: true,
+    application: {
+      _id: existing._id,
+      status: existing.status,
+      eligibilityScore: existing.eligibilityScore,
+      eligibilityStatus: existing.eligibilityStatus,
+      documents: (existing.documents || []).map((d) => ({ kind: d.kind })),
+    },
+    eligibility: { score: existing.eligibilityScore, status: existing.eligibilityStatus },
+  });
 }
 
 // LOS has no admin panel (INTEGRATION_BRIEF §6.3a): this route only accepts new
@@ -52,6 +80,22 @@ export async function POST(request: Request) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as request.json() gave before: validated field by field below
     const body = parsed.data as any;
     const data = body && typeof body === 'object' && !Array.isArray(body) ? stripServerOwnedFields(body) : body;
+
+    // The same form sent again (lib/submissionKey.ts): the application already
+    // stored is the answer. Checked first, so nothing is stored or pushed again.
+    const submissionKey: unknown = data?.submissionKey;
+    if (submissionKey !== undefined && submissionKey !== null && submissionKey !== '') {
+      if (!isValidSubmissionKey(submissionKey)) {
+        return NextResponse.json({ error: 'Invalid submissionKey', errors: { submissionKey: 'invalid' } }, { status: 400 });
+      }
+      const existing = await Application.findOne({ submissionKey });
+      if (existing) {
+        console.log('[applications] form already submitted, returning the stored application', String(existing._id));
+        return alreadySubmittedResponse(existing, data.phoneNumber);
+      }
+    } else if (data && typeof data === 'object') {
+      delete data.submissionKey;
+    }
 
     // Bug 20: server-side DOB validation (calendar-accurate)
     if (data.dateOfBirth) {
@@ -198,9 +242,19 @@ export async function POST(request: Request) {
       data._id = applicationId;
       data.documents = documents;
       data.crmSyncStatus = 'pending';
+      // The unique submissionKey index must exist before the insert it guards.
+      if (data.submissionKey) await Application.init();
       application = await Application.create(data);
     } catch (err) {
       await Promise.all(documents.map((d) => deleteDocument(d.fileId).catch(() => {})));
+      // The same form sent twice at once: the other request stored it first.
+      if (data.submissionKey && isDuplicateSubmissionKeyError(err)) {
+        const winner = await Application.findOne({ submissionKey: data.submissionKey });
+        if (winner) {
+          console.log('[applications] form submitted twice at once, returning the first', String(winner._id));
+          return alreadySubmittedResponse(winner, data.phoneNumber);
+        }
+      }
       throw err;
     }
 
