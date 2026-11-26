@@ -9,6 +9,35 @@ export interface IExistingLoan {
 
 export type CrmSyncStatus = 'pending' | 'sent' | 'failed';
 
+/**
+ * One uploaded applicant document (src/lib/documentStore.ts holds the bytes in
+ * GridFS; src/lib/crmDocumentSync.ts sends it to the CRM). Its CRM sync state
+ * is its own: a document that fails never marks the lead push as failed.
+ */
+export interface IApplicationDocument {
+  _id: mongoose.Types.ObjectId;
+  kind: 'pan' | 'aadhaar' | 'bank_statement' | 'salary_slip';
+  /** LOS's id for this file at the CRM: its idempotency key there. */
+  clientDocumentId: string;
+  /** The GridFS file; it stays set after the file is deleted (see fileDeletedAt). */
+  fileId: mongoose.Types.ObjectId;
+  /** `<kind><ext>`, never the applicant's own file name. */
+  filename: string;
+  contentType: 'application/pdf' | 'image/jpeg' | 'image/png';
+  size: number;
+  sha256: string;
+  crmSyncStatus: CrmSyncStatus;
+  crmSyncAttempts: number;
+  crmLastError: string;
+  crmRetryable: boolean;
+  crmNextAttemptAt: Date | null;
+  crmSyncLockedUntil: Date | null;
+  crmDocumentId: string | null;
+  crmSyncedAt: Date | null;
+  /** When LOS deleted its copy, after the CRM confirmed it. */
+  fileDeletedAt: Date | null;
+}
+
 export interface ICollateral {
   propertyType: 'residential' | 'commercial' | 'land' | 'vehicle' | 'gold' | 'other';
   estimatedValue: number;
@@ -85,9 +114,33 @@ export interface IApplication extends Document {
   crmNextAttemptAt: Date | null;
   crmSyncLockedUntil: Date | null;
 
+  // Uploaded documents, each with its own CRM sync state
+  documents: IApplicationDocument[];
+
   createdAt: Date;
   updatedAt: Date;
 }
+
+const ApplicationDocumentSchema = new Schema<IApplicationDocument>({
+  kind: { type: String, enum: ['pan', 'aadhaar', 'bank_statement', 'salary_slip'], required: true },
+  clientDocumentId: { type: String, required: true },
+  fileId: { type: Schema.Types.ObjectId, required: true },
+  filename: { type: String, required: true },
+  contentType: { type: String, enum: ['application/pdf', 'image/jpeg', 'image/png'], required: true },
+  size: { type: Number, required: true, min: 1 },
+  sha256: { type: String, required: true },
+  crmSyncStatus: { type: String, enum: ['pending', 'sent', 'failed'], default: 'pending' },
+  crmSyncAttempts: { type: Number, default: 0 },
+  // Status code / reason only, never applicant data.
+  crmLastError: { type: String, default: '' },
+  // false when retrying can't help (the CRM refused this file, or it is verified there already).
+  crmRetryable: { type: Boolean, default: true },
+  crmNextAttemptAt: { type: Date, default: null },
+  crmSyncLockedUntil: { type: Date, default: null },
+  crmDocumentId: { type: String, default: null },
+  crmSyncedAt: { type: Date, default: null },
+  fileDeletedAt: { type: Date, default: null },
+});
 
 const ExistingLoanSchema = new Schema<IExistingLoan>({
   loanType: { type: String, required: true },
@@ -221,11 +274,17 @@ const ApplicationSchema = new Schema<IApplication>(
     crmNextAttemptAt: { type: Date, default: null },
     // A short lease so two pushes of the same application never run at once.
     crmSyncLockedUntil: { type: Date, default: null },
+
+    // Uploaded documents (src/lib/crmDocumentSync.ts). Server-set only.
+    documents: { type: [ApplicationDocumentSchema], default: [] },
   },
   {
     timestamps: true,
   }
 );
+
+// The cron's document query: sent leads with a document still to send.
+ApplicationSchema.index({ crmSyncStatus: 1, 'documents.crmSyncStatus': 1 });
 
 export default mongoose.models.Application ||
   mongoose.model<IApplication>('Application', ApplicationSchema);

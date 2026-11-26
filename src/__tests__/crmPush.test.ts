@@ -10,6 +10,7 @@
 import crypto from 'crypto';
 import { startMemoryMongo, stopMemoryMongo } from './helpers/memoryMongo';
 import { startFakeCrm, type FakeCrm } from './helpers/fakeCrm';
+import { applicationRequest } from './helpers/documents';
 
 jest.setTimeout(120_000);
 
@@ -28,8 +29,6 @@ let crm: FakeCrm;
 const CRON_SECRET = crypto.randomBytes(24).toString('hex');
 
 const runAfterTasks = async () => { while (mockAfterTasks.length) await mockAfterTasks.shift()!(); };
-const json = (body: unknown, headers: Record<string, string> = {}) =>
-  new Request('http://localhost/api', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
 const cron = (secret = CRON_SECRET) => postRetry(new Request('http://localhost/api/integrations/crm/retry', { method: 'POST', headers: { 'x-cron-secret': secret } }));
 /** The one-application retry (was the admin button): now protected by x-cron-secret. */
 const adminRetry = (id: string, secret: string | null = CRON_SECRET) => postAdminRetry(
@@ -38,6 +37,8 @@ const adminRetry = (id: string, secret: string | null = CRON_SECRET) => postAdmi
 );
 const status = (secret: string | null = CRON_SECRET) => getStatus(new Request('http://localhost/api/integrations/crm/status', { headers: secret ? { 'x-cron-secret': secret } : {} }));
 const load = (id: string) => Application.findById(id).lean();
+/** The application pushes only (each lead push is followed by its document uploads). */
+const leadRequests = () => crm.requests.filter((r) => r.path === '/leads/external-intake');
 /** Time passing: make every scheduled retry due now. */
 const makeDue = () => Application.updateMany({}, { $set: { crmNextAttemptAt: new Date(Date.now() - 1000) } });
 
@@ -59,7 +60,7 @@ const form = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 const submit = async (overrides: Record<string, unknown> = {}) => {
-  const res = await postApplication(json(form(overrides)));
+  const res = await postApplication(applicationRequest(form(overrides)));
   const body = await res.json();
   return { res, body, id: body.application?._id ? String(body.application._id) : undefined };
 };
@@ -83,7 +84,9 @@ beforeEach(async () => {
   crm.mode = 'up';
   crm.hmacSecret = null;
   delete process.env.CRM_INTAKE_HMAC_SECRET;
+  crm.documentsMode = 'up';
   crm.leads.clear();
+  crm.documents.clear();
   crm.requests.length = 0;
   mockAfterTasks.length = 0;
   await Application.deleteMany({});
@@ -194,7 +197,7 @@ describe('Part B: push to the CRM after the response', () => {
     // And a sent application is not pushed again by the admin button.
     const again = await (await adminRetry(id!)).json();
     expect(again.result).toEqual({ outcome: 'skipped', reason: 'already-sent' });
-    expect(crm.requests.filter((r) => JSON.parse(r.raw).externalId === id)).toHaveLength(2);
+    expect(leadRequests().filter((r) => JSON.parse(r.raw).externalId === id)).toHaveLength(2);
   });
 
   it('signing on: requests carry a valid x-timestamp/x-signature the CRM accepts', async () => {
@@ -204,14 +207,14 @@ describe('Part B: push to the CRM after the response', () => {
     const { id } = await submit();
     await runAfterTasks();
     expect((await load(id!)).crmSyncStatus).toBe('sent');
-    const req = crm.requests.at(-1)!;
+    const req = leadRequests().at(-1)!;
     expect(req.headers['x-signature']).toBe(crypto.createHmac('sha256', secret).update(`${req.headers['x-timestamp']}.${req.raw}`).digest('hex'));
   });
 
   it('signing off: no signature headers; a CRM that requires signing refuses (retryable, not a data problem)', async () => {
     const { id } = await submit();
     await runAfterTasks();
-    expect(crm.requests.at(-1)!.headers['x-signature']).toBeUndefined();
+    expect(leadRequests().at(-1)!.headers['x-signature']).toBeUndefined();
     expect((await load(id!)).crmSyncStatus).toBe('sent');
 
     crm.hmacSecret = crypto.randomBytes(32).toString('hex');

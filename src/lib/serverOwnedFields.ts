@@ -2,12 +2,13 @@
  * Application fields only the server writes. POST /api/applications strips
  * them from the request body before saving, so an applicant can't set their
  * own status, admin notes, eligibility, or CRM sync state (for example
- * crmSyncStatus: "sent" to skip the CRM push).
+ * crmSyncStatus: "sent" to skip the CRM push). `documents` is built only from
+ * the uploaded files, never from the JSON.
  */
 export const SERVER_OWNED_FIELDS = [
   '_id', 'id', '__v', 'createdAt', 'updatedAt', 'status', 'adminNotes', 'eligibilityScore', 'eligibilityStatus',
   'crmLeadId', 'crmSyncStatus', 'crmSyncAttempts', 'crmLastError', 'crmSyncedAt', 'crmRetryable',
-  'crmValidationErrors', 'crmNextAttemptAt', 'crmSyncLockedUntil',
+  'crmValidationErrors', 'crmNextAttemptAt', 'crmSyncLockedUntil', 'documents',
 ] as const;
 
 /** A copy of the body without the server-owned fields. */

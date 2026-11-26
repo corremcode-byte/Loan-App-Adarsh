@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import Application from '@/models/Application';
 import { stripServerOwnedFields } from '@/lib/serverOwnedFields';
@@ -9,6 +10,22 @@ import { runAfterResponse } from '@/lib/afterResponse';
 import { calculateEMI } from '@/lib/emi';
 import { validateDOB } from '@/lib/dobValidation';
 import { validateForCrm } from '@/lib/crmRules';
+import { parseApplicationRequest, type UploadedDocument } from '@/lib/applicationRequest';
+import { checkDocumentSet, checkDocumentFile, detectDocumentType, extensionForType, type DocumentKind } from '@/lib/documentRules';
+import { saveDocument, deleteDocument } from '@/lib/documentStore';
+import { syncApplicationDocuments } from '@/lib/crmDocumentSync';
+import type { IApplicationDocument } from '@/models/Application';
+
+/** Per-kind problems with the uploaded files, keyed `document_<kind>` like the form's errors. */
+function checkUploadedDocuments(data: { loanType?: string; occupation?: string }, files: Partial<Record<DocumentKind, UploadedDocument>>) {
+  const errors = checkDocumentSet(data, files);
+  for (const [kind, file] of Object.entries(files) as Array<[DocumentKind, UploadedDocument]>) {
+    if (errors[`document_${kind}`]) continue;
+    const problem = checkDocumentFile({ name: file.name, type: file.type, size: file.size, head: file.bytes.subarray(0, 16) });
+    if (problem) errors[`document_${kind}`] = problem;
+  }
+  return errors;
+}
 
 // LOS has no admin panel (INTEGRATION_BRIEF §6.3a): this route only accepts new
 // applications. Listing, reviewing and deciding on them happen in the Lender CRM.
@@ -22,11 +39,18 @@ export function GET() {
 // POST new application
 export async function POST(request: Request) {
   try {
+    // JSON, or multipart with the documents (lib/applicationRequest.ts).
+    const parsed = await parseApplicationRequest(request);
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    const files = parsed.files;
+
     await dbConnect();
 
-    // Status, admin notes, eligibility and the CRM sync fields are the server's
-    // to set. A submitted crmSyncStatus: "sent" must never skip the CRM push.
-    const body = await request.json();
+    // Status, admin notes, eligibility, the CRM sync fields and the document
+    // list are the server's to set. A submitted crmSyncStatus: "sent" must
+    // never skip the CRM push.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as request.json() gave before: validated field by field below
+    const body = parsed.data as any;
     const data = body && typeof body === 'object' && !Array.isArray(body) ? stripServerOwnedFields(body) : body;
 
     // Bug 20: server-side DOB validation (calendar-accurate)
@@ -141,9 +165,44 @@ export async function POST(request: Request) {
       );
     }
 
-    // Create application. It is saved first, as pending for the CRM.
-    data.crmSyncStatus = 'pending';
-    const application = await Application.create(data);
+    // The documents: the ones the CRM requires for this applicant, each a real
+    // PDF / JPG / PNG of at most 5 MB (lib/documentRules.ts, the CRM's rules).
+    const documentErrors = checkUploadedDocuments(data, files);
+    if (Object.keys(documentErrors).length) {
+      return NextResponse.json(
+        { error: `Validation failed: ${Object.keys(documentErrors).join(', ')}`, errors: documentErrors },
+        { status: 400 }
+      );
+    }
+
+    // Files first (GridFS), under the application's id, then the application
+    // with one entry per file. If anything fails, the files are removed again:
+    // never a stored file without its application.
+    const applicationId = new mongoose.Types.ObjectId();
+    const documents: Array<Omit<IApplicationDocument, 'crmSyncAttempts' | 'crmLastError' | 'crmRetryable' | 'crmNextAttemptAt' | 'crmSyncLockedUntil' | 'crmDocumentId' | 'crmSyncedAt' | 'fileDeletedAt'>> = [];
+    let application;
+    try {
+      for (const [kind, file] of Object.entries(files) as Array<[DocumentKind, UploadedDocument]>) {
+        const contentType = detectDocumentType(file.bytes.subarray(0, 16))!;
+        const documentId = new mongoose.Types.ObjectId();
+        const clientDocumentId = `${applicationId}:${kind}:${documentId}`;
+        const filename = `${kind}${extensionForType(contentType)}`;
+        const stored = await saveDocument({ applicationId: String(applicationId), kind, clientDocumentId, filename, contentType, bytes: file.bytes });
+        documents.push({
+          _id: documentId, kind, clientDocumentId, fileId: stored.fileId, filename, contentType,
+          size: stored.size, sha256: stored.sha256, crmSyncStatus: 'pending',
+        });
+      }
+
+      // Create application. It is saved first, as pending for the CRM.
+      data._id = applicationId;
+      data.documents = documents;
+      data.crmSyncStatus = 'pending';
+      application = await Application.create(data);
+    } catch (err) {
+      await Promise.all(documents.map((d) => deleteDocument(d.fileId).catch(() => {})));
+      throw err;
+    }
 
     // Then pushed to the Lender CRM AFTER the applicant has their answer: a
     // CRM that is down or slow never shows up as an error here. A failed push
@@ -151,12 +210,20 @@ export async function POST(request: Request) {
     // application simply stays pending until it is configured.
     if (getCrmConfig()) {
       const id = String(application._id);
-      runAfterResponse('crm-push', () => syncApplication(id));
+      // The lead first, then its documents (they need the lead to exist).
+      // A document failure is recorded on that document only.
+      runAfterResponse('crm-push', async () => {
+        await syncApplication(id);
+        await syncApplicationDocuments(id);
+      });
     }
 
+    // The stored-file details stay on the server.
+    const shown = typeof application.toObject === 'function' ? application.toObject() : { ...application };
+    shown.documents = documents.map((d) => ({ kind: d.kind }));
     return NextResponse.json({
       success: true,
-      application,
+      application: shown,
       eligibility: eligibilityResult,
     });
   } catch (error) {

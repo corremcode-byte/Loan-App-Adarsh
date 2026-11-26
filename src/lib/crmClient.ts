@@ -1,6 +1,6 @@
 /**
  * Sends an LOS application to the Lender CRM intake
- * (crm-lender/CRM-lender/docs/EXTERNAL_INTAKE.md, contract v3).
+ * (crm-lender/CRM-lender/docs/EXTERNAL_INTAKE.md, contract v4), and its documents.
  *
  * Mapping notes:
  *   - The CRM names differ from the LMS ones in three places: `pan`, `aadhaar`
@@ -218,6 +218,106 @@ export async function pushToCrm(
       ? Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, (Array.isArray(v) ? v : [v]).map((m) => scrubPersonalData(String(m)))]))
       : { _: [crmError || 'Rejected by the CRM'] };
     return { ok: false, retryable: false, status: res.status, error: `CRM rejected the application (HTTP ${res.status}): ${crmError || 'validation failed'}`, fieldErrors };
+  }
+  if (res.status === 429) {
+    const retryAfter = Number(res.headers.get('retry-after')) || undefined;
+    return { ok: false, retryable: true, status: 429, error: 'CRM rate limit (HTTP 429)', retryAfterSeconds: retryAfter };
+  }
+  if (res.status === 401 || res.status === 403) {
+    const reason = typeof json?.reason === 'string' ? ` (${json.reason})` : '';
+    return { ok: false, retryable: true, status: res.status, error: `CRM refused the API key or signature (HTTP ${res.status})${reason}` };
+  }
+  return { ok: false, retryable: true, status: res.status, error: `CRM error (HTTP ${res.status})` };
+}
+
+// ── Documents (EXTERNAL_INTAKE.md section 10, contract v4) ───────────────────
+
+/** POST <CRM_INTAKE_URL>/<externalId>/documents */
+export function crmDocumentsUrl(intakeUrl: string, externalId: string): string {
+  return `${intakeUrl.replace(/\/+$/, '')}/${encodeURIComponent(externalId)}/documents`;
+}
+
+/** What a documents upload signs: `${ts}.${externalId}.${kind}.${clientDocumentId}.${sha256 of the file}`. */
+export function signDocument(
+  secret: string,
+  timestamp: string,
+  doc: { externalId: string; kind: string; clientDocumentId: string; sha256: string }
+): string {
+  return crypto.createHmac('sha256', secret)
+    .update(`${timestamp}.${doc.externalId}.${doc.kind}.${doc.clientDocumentId}.${doc.sha256}`)
+    .digest('hex');
+}
+
+export interface CrmDocumentUpload {
+  /** The LOS application id: the externalId the lead was created with. */
+  externalId: string;
+  kind: string;
+  clientDocumentId: string;
+  filename: string;
+  contentType: string;
+  bytes: Uint8Array;
+}
+
+export type CrmDocumentPushResult =
+  | { ok: true; documentId: string; alreadyReceived: boolean }
+  | { ok: false; retryable: boolean; status?: number; error: string; retryAfterSeconds?: number };
+
+/**
+ * One document upload. Never throws.
+ *   200 / 201            -> ok (200 = the CRM already had this clientDocumentId)
+ *   409                  -> verified (or under review) in the CRM already: NOT retryable
+ *   400 / 413 / 422      -> the CRM refused this file: NOT retryable
+ *   404                  -> the CRM has no lead for this application (yet): retryable
+ *   401 / 403            -> key or signature problem: retryable once the config is fixed
+ *   429 / 5xx / network / timeout -> retryable
+ */
+export async function pushDocumentToCrm(
+  doc: CrmDocumentUpload,
+  config: CrmConfig,
+  { fetchImpl = fetch as FetchLike, now = () => Date.now(), timeoutMs = 30_000 }: { fetchImpl?: FetchLike; now?: () => number; timeoutMs?: number } = {}
+): Promise<CrmDocumentPushResult> {
+  const sha256 = crypto.createHash('sha256').update(doc.bytes).digest('hex');
+  const headers: Record<string, string> = { 'x-api-key': config.apiKey };
+  if (config.hmacSecret) {
+    const ts = String(Math.floor(now() / 1000));
+    headers['x-timestamp'] = ts;
+    headers['x-signature'] = signDocument(config.hmacSecret, ts, { ...doc, sha256 });
+  }
+  const form = new FormData();
+  form.append('kind', doc.kind);
+  form.append('clientDocumentId', doc.clientDocumentId);
+  form.append('file', new Blob([Buffer.from(doc.bytes)], { type: doc.contentType }), doc.filename);
+
+  let res: Response;
+  try {
+    res = await fetchImpl(crmDocumentsUrl(config.url, doc.externalId), { method: 'POST', headers, body: form, signal: AbortSignal.timeout(timeoutMs) });
+  } catch (err) {
+    const e = err as { name?: string; code?: string; cause?: { code?: string; errors?: Array<{ code?: string }> } };
+    const reason = e?.name === 'TimeoutError' || e?.name === 'AbortError'
+      ? `timeout after ${timeoutMs / 1000}s`
+      : (e?.cause?.code || e?.cause?.errors?.find((x) => x?.code)?.code || e?.code || 'network error');
+    return { ok: false, retryable: true, error: `CRM unreachable (${reason})` };
+  }
+
+  let json: Record<string, unknown> | null = null;
+  try { json = (await res.json()) as Record<string, unknown>; } catch { json = null; }
+
+  if (res.ok) {
+    const d = (json?.document || {}) as { id?: unknown };
+    if (!d.id) return { ok: false, retryable: true, status: res.status, error: `CRM answered ${res.status} without a document id` };
+    return { ok: true, documentId: String(d.id), alreadyReceived: json?.alreadyReceived === true };
+  }
+
+  const crmError = typeof json?.error === 'string' ? scrubPersonalData(json.error.slice(0, 300)) : '';
+  const code = typeof json?.code === 'string' ? ` [${json.code}]` : '';
+  if (res.status === 409) {
+    return { ok: false, retryable: false, status: 409, error: `CRM already has this document verified or under review (HTTP 409)${code}` };
+  }
+  if (res.status === 400 || res.status === 413 || res.status === 422) {
+    return { ok: false, retryable: false, status: res.status, error: `CRM refused the document (HTTP ${res.status})${code}: ${crmError || 'rejected'}` };
+  }
+  if (res.status === 404) {
+    return { ok: false, retryable: true, status: 404, error: 'CRM has no lead for this application yet (HTTP 404)' };
   }
   if (res.status === 429) {
     const retryAfter = Number(res.headers.get('retry-after')) || undefined;

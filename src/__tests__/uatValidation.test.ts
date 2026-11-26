@@ -32,12 +32,21 @@ jest.mock('@/lib/emi', () => ({
   formatCurrency: jest.fn().mockReturnValue(''),
 }));
 
+// GridFS is not involved here (no database): the documents are only checked, then "stored" by this stand-in.
+jest.mock('@/lib/documentStore', () => ({
+  __esModule: true,
+  saveDocument: jest.fn(async () => ({ fileId: new (jest.requireActual('mongoose').Types.ObjectId)(), size: 1, sha256: 'x' })),
+  deleteDocument: jest.fn(async () => undefined),
+  readDocumentForCrmPush: jest.fn(async () => null),
+}));
+
 // ── Imports ───────────────────────────────────────────────────────────────────
 
 import Application from '@/models/Application';
 import { validateGSTIN } from '../lib/gstinValidation';
 import { validateFormStep, MAX_OUTSTANDING_AMOUNT, EMPLOYER_NAME_MAX_LENGTH } from '../lib/formValidation';
 import { POST as postApplications } from '../app/api/applications/route';
+import { applicationRequest } from './helpers/documents';
 import { POST as postEligibility } from '../app/api/eligibility/route';
 import { ApplicationFormData } from '../types';
 
@@ -334,24 +343,24 @@ describe('email validation — formValidation.ts (personal step)', () => {
 
 describe('email validation — POST /api/applications', () => {
   it('rejects AAAAAAAAAAAAAAAAAAAAAAA***@BJJ.com', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), email: 'AAAAAAAAAAAAAAAAAAAAAAA***@BJJ.com' }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), email: 'AAAAAAAAAAAAAAAAAAAAAAA***@BJJ.com' }));
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error).toMatch(/email/i);
   });
 
   it('rejects Adfghjfdrertyuiouytfha%$#@#$%^&.com', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), email: 'Adfghjfdrertyuiouytfha%$#@#$%^&.com' }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), email: 'Adfghjfdrertyuiouytfha%$#@#$%^&.com' }));
     expect(res.status).toBe(400);
   });
 
   it('accepts valid email test@example.com', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), email: 'test@example.com' }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), email: 'test@example.com' }));
     expect(res.status).toBe(200);
   });
 
   it('accepts plus-addressed email user+tag@example.com', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), email: 'user+tag@example.com' }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), email: 'user+tag@example.com' }));
     expect(res.status).toBe(200);
   });
 });
@@ -425,35 +434,35 @@ describe('outstandingAmount — formValidation.ts (financial step)', () => {
 
 describe('outstandingAmount — POST /api/applications', () => {
   it('accepts outstandingAmount = 0', async () => {
-    const res = await postApplications(makeRequest(withLoan(0)));
+    const res = await postApplications(applicationRequest(withLoan(0)));
     expect(res.status).toBe(200);
   });
 
   it('accepts outstandingAmount = ₹500 crore exactly (at limit)', async () => {
-    const res = await postApplications(makeRequest(withLoan(5_00_00_00_000)));
+    const res = await postApplications(applicationRequest(withLoan(5_00_00_00_000)));
     expect(res.status).toBe(200);
   });
 
   it('rejects outstandingAmount = ₹500 crore + 1', async () => {
-    const res = await postApplications(makeRequest(withLoan(5_00_00_00_001)));
+    const res = await postApplications(applicationRequest(withLoan(5_00_00_00_001)));
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error).toMatch(/500 Crore/i);
   });
 
   it('rejects outstandingAmount = negative (pre-existing guard)', async () => {
-    const res = await postApplications(makeRequest(withLoan(-1)));
+    const res = await postApplications(applicationRequest(withLoan(-1)));
     expect(res.status).toBe(400);
   });
 
   it('rejects outstandingAmount = null (NaN coercion guard)', async () => {
-    const res = await postApplications(makeRequest(withLoan(null)));
+    const res = await postApplications(applicationRequest(withLoan(null)));
     expect(res.status).toBe(400);
   });
 
   it('rejects outstandingAmount = Infinity serialised as null', async () => {
     // JSON.stringify(Infinity) = 'null'
-    const res = await postApplications(makeRequest(withLoan(null)));
+    const res = await postApplications(applicationRequest(withLoan(null)));
     expect(res.status).toBe(400);
   });
 });
@@ -549,30 +558,30 @@ describe('employerName — formValidation.ts (financial step)', () => {
 
 describe('employerName — POST /api/applications', () => {
   it('accepts exactly 50 characters', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), employerName: 'A'.repeat(50) }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), employerName: 'A'.repeat(50) }));
     expect(res.status).toBe(200);
   });
 
   it('rejects 51 characters with 400', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), employerName: 'A'.repeat(51) }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), employerName: 'A'.repeat(51) }));
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error).toMatch(/50 characters/i);
   });
 
   it('rejects empty employerName with 400', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), employerName: '' }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), employerName: '' }));
     expect(res.status).toBe(400);
   });
 
   it('accepts business name with punctuation', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), employerName: 'AT&T India Pvt. Ltd.' }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), employerName: 'AT&T India Pvt. Ltd.' }));
     expect(res.status).toBe(200);
   });
 
   it('rejects raw length >50 even when non-space chars ≤50 (surrounding spaces count)', async () => {
     // '  ' + 'A'.repeat(50) + '  ' = 54 chars raw → rejected
-    const res = await postApplications(makeRequest({ ...minValidPayload(), employerName: '  ' + 'A'.repeat(50) + '  ' }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), employerName: '  ' + 'A'.repeat(50) + '  ' }));
     expect(res.status).toBe(400);
   });
 });
@@ -617,7 +626,7 @@ describe('regression — existing validations unaffected', () => {
   });
 
   it('POST /api/applications accepts a fully-valid payload', async () => {
-    const res = await postApplications(makeRequest(minValidPayload()));
+    const res = await postApplications(applicationRequest(minValidPayload()));
     expect(res.status).toBe(200);
   });
 
@@ -627,7 +636,7 @@ describe('regression — existing validations unaffected', () => {
   });
 
   it('existing outstandingAmount negative guard still fires', async () => {
-    const res = await postApplications(makeRequest(withLoan(-100)));
+    const res = await postApplications(applicationRequest(withLoan(-100)));
     expect(res.status).toBe(400);
   });
 

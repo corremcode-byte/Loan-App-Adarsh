@@ -18,6 +18,9 @@ import { ApplicationFormData, Collateral, ExistingLoan, EligibilityResult as Eli
 import { recommendLoanSlab, formatSlabAmount, SlabRecommendationResult } from '@/lib/loanSlabRecommendation';
 import { validateFormStep } from '@/lib/formValidation';
 import { validateGSTIN } from '@/lib/gstinValidation';
+import {
+  SIGNATURE_BYTES, allowedDocumentKinds, checkDocumentFile, checkDocumentSet, type DocumentKind,
+} from '@/lib/documentRules';
 
 const initialFormData: ApplicationFormData = {
   phoneNumber: '',
@@ -58,8 +61,9 @@ const steps: { key: FormStep; label: string }[] = [
   { key: 'loan-type', label: 'Type' },
   { key: 'personal', label: 'Personal' },
   { key: 'address', label: 'Address' },
-  { key: 'documents', label: 'Documents' },
+  // Documents come after Financial: whether a salary slip is asked for depends on the occupation chosen there.
   { key: 'financial', label: 'Financial' },
+  { key: 'documents', label: 'Documents' },
   { key: 'loan-details', label: 'Loan' },
   { key: 'review', label: 'Review' },
 ];
@@ -254,6 +258,39 @@ export default function ApplyPage() {
   // Lifted from FinancialDetails — needed in validateStep for submission-path GSTIN validation.
   const [gstinNumber, setGstinNumber] = useState('');
 
+  // Uploaded documents. Kept in memory only, never in the draft: after a reload
+  // they have to be chosen again. A file that fails the checks is not kept;
+  // its message stays in documentFileErrors until another file is chosen.
+  const [documentFiles, setDocumentFiles] = useState<Partial<Record<DocumentKind, File>>>({});
+  const [documentFileErrors, setDocumentFileErrors] = useState<Record<string, string>>({});
+
+  const handleDocumentFile = useCallback(async (kind: DocumentKind, file: File | null) => {
+    const key = `document_${kind}`;
+    setErrors((prev) => ({ ...prev, [key]: '' }));
+    if (!file) {
+      setDocumentFiles((prev) => { const next = { ...prev }; delete next[kind]; return next; });
+      setDocumentFileErrors((prev) => ({ ...prev, [key]: '' }));
+      return;
+    }
+    // The same checks as the server and the CRM, including the file's real bytes.
+    let head = new Uint8Array();
+    try { head = new Uint8Array(await file.slice(0, SIGNATURE_BYTES).arrayBuffer()); } catch { /* unreadable: fails below */ }
+    const problem = checkDocumentFile({ name: file.name, type: file.type, size: file.size, head });
+    if (problem) {
+      setDocumentFiles((prev) => { const next = { ...prev }; delete next[kind]; return next; });
+      setDocumentFileErrors((prev) => ({ ...prev, [key]: problem }));
+      return;
+    }
+    setDocumentFiles((prev) => ({ ...prev, [kind]: file }));
+    setDocumentFileErrors((prev) => ({ ...prev, [key]: '' }));
+  }, []);
+
+  /** The chosen files this applicant may send (a salary slip only while salaried). */
+  const filesToSend = (): Partial<Record<DocumentKind, File>> => {
+    const allowed = allowedDocumentKinds(formData);
+    return Object.fromEntries(Object.entries(documentFiles).filter(([k]) => allowed.includes(k as DocumentKind)));
+  };
+
   const handleGstinChange = useCallback((value: string) => {
     setGstinNumber(value);
     setErrors((prev) => ({ ...prev, gstin: '' }));
@@ -355,6 +392,10 @@ export default function ApplyPage() {
       const gstinValidationError = validateGSTIN(gstinNumber);
       if (gstinValidationError) newErrors.gstin = gstinValidationError;
     }
+    if (currentStep === 'documents') {
+      Object.assign(newErrors, checkDocumentSet(formData, filesToSend()));
+      for (const [key, message] of Object.entries(documentFileErrors)) if (message) newErrors[key] = message;
+    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -405,23 +446,32 @@ export default function ApplyPage() {
   const handleSubmit = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/applications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...formData,
-          aadhaarNumber: formData.aadhaarNumber.replace(/\s/g, ''),
-          // The GSTIN lives in page state (FinancialDetails), so it was never submitted.
-          ...(formData.occupation === 'business' && gstinNumber.trim()
-            ? { gstinNumber: gstinNumber.trim().toUpperCase() }
-            : {}),
-        }),
-      });
-      const data = await response.json();
+      // One multipart request: the application as JSON, plus one part per document.
+      const body = new FormData();
+      body.append('application', JSON.stringify({
+        ...formData,
+        aadhaarNumber: formData.aadhaarNumber.replace(/\s/g, ''),
+        // The GSTIN lives in page state (FinancialDetails), so it was never submitted.
+        ...(formData.occupation === 'business' && gstinNumber.trim()
+          ? { gstinNumber: gstinNumber.trim().toUpperCase() }
+          : {}),
+      }));
+      for (const [kind, file] of Object.entries(filesToSend())) {
+        if (file) body.append(`document.${kind}`, file, file.name);
+      }
+      const response = await fetch('/api/applications', { method: 'POST', body });
+      const data = await response.json().catch(() => ({}));
       if (data.success) {
         submittedRef.current = true;
         clearDraft();
         router.push('/thank-you');
+      } else if (data.errors && Object.keys(data.errors).some((k) => k.startsWith('document_'))) {
+        // A document problem the server found: back to the Documents step, with the messages.
+        setErrors(data.errors);
+        setCurrentStep('documents');
+        scrollToFirstError();
+      } else if (response.status === 413) {
+        alert(data.error || 'Your documents are too large. Each file may be at most 5 MB.');
       } else {
         alert('Failed to submit application. Please try again.');
       }
@@ -494,9 +544,13 @@ export default function ApplyPage() {
             data={{
               panNumber: formData.panNumber,
               aadhaarNumber: formData.aadhaarNumber,
+              loanType: formData.loanType,
+              occupation: formData.occupation,
             }}
             onChange={updateFormData}
-            errors={errors}
+            files={documentFiles}
+            onFileChange={handleDocumentFile}
+            errors={{ ...errors, ...Object.fromEntries(Object.entries(documentFileErrors).filter(([, m]) => m)) }}
           />
         );
 
