@@ -7,7 +7,7 @@ export default function SiteFooter() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8">
 
         {/* Multi-column grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-8 sm:gap-12">
+        <div className="grid grid-cols-2 gap-8 sm:gap-12">
 
           {/* Brand */}
           <div className="col-span-2 sm:col-span-1">
@@ -37,23 +37,6 @@ export default function SiteFooter() {
                   </Link>
                 </li>
               ))}
-            </ul>
-          </div>
-
-          {/* Access */}
-          <div>
-            <p className="text-white/50 text-xs font-semibold uppercase tracking-widest mb-4">
-              Access
-            </p>
-            <ul className="space-y-2.5">
-              <li>
-                <Link
-                  href="/admin/login"
-                  className="text-sm text-slate-400 hover:text-white transition-colors"
-                >
-                  Team Login
-                </Link>
-              </li>
             </ul>
           </div>
         </div>

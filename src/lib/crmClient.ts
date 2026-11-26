@@ -1,6 +1,6 @@
 /**
  * Sends an LOS application to the Lender CRM intake
- * (crm-lender/CRM-lender/docs/EXTERNAL_INTAKE.md, contract v2).
+ * (crm-lender/CRM-lender/docs/EXTERNAL_INTAKE.md, contract v3).
  *
  * Mapping notes:
  *   - The CRM names differ from the LMS ones in three places: `pan`, `aadhaar`
@@ -8,6 +8,8 @@
  *   - externalId is the LOS application _id: the CRM's idempotency key, so a
  *     repeat send returns the same lead (200, alreadyExisted: true).
  *   - Optional values the applicant didn't give are left out, never sent empty.
+ *   - The LOS eligibility check goes in losEligibilityScore / losEligibilityStatus /
+ *     losExpectedEmi (real CRM fields since contract v3), not in notes.
  *
  * Config (env): CRM_INTAKE_URL (full URL of /leads/external-intake),
  * CRM_INTAKE_API_KEY, and optionally CRM_INTAKE_HMAC_SECRET to sign requests.
@@ -69,10 +71,8 @@ export function mapApplicationToCrmIntake(app: LosApplicationForCrm): CrmIntakeP
   const loans = app.hasExistingLoans === 'no' ? [] : (app.existingLoans || []);
   const cibil = Number(app.cibilScore);
 
-  const eligibility = present(app.eligibilityScore)
-    ? `LOS eligibility ${app.eligibilityScore}/100 (${String(app.eligibilityStatus || 'pending').replace('_', ' ')})`
-    : undefined;
-  const emi = Number(app.expectedEMI) > 0 ? `expected EMI ₹${Math.round(Number(app.expectedEMI))}/month` : undefined;
+  const score = Number(app.eligibilityScore);
+  const ELIGIBILITY_STATUSES = ['likely_approved', 'likely_rejected', 'pending'];
 
   const payload: CrmIntakePayload = {
     externalId: String(app._id),
@@ -116,7 +116,10 @@ export function mapApplicationToCrmIntake(app: LosApplicationForCrm): CrmIntakeP
       : undefined,
     // A business applicant's GSTIN, as typed (the LOS check is still simulated).
     businessIdentifier: app.occupation === 'business' ? text(app.gstinNumber)?.toUpperCase() : undefined,
-    notes: [eligibility, emi].filter(Boolean).join('; ') || undefined,
+    // LOS's own eligibility check, as the CRM's real fields (EXTERNAL_INTAKE.md v3, section 4.2a).
+    losEligibilityScore: present(app.eligibilityScore) && Number.isFinite(score) && score >= 0 && score <= 100 ? score : undefined,
+    losEligibilityStatus: ELIGIBILITY_STATUSES.includes(String(app.eligibilityStatus)) ? String(app.eligibilityStatus) : undefined,
+    losExpectedEmi: Number(app.expectedEMI) > 0 ? Math.round(Number(app.expectedEMI) * 100) / 100 : undefined,
   };
 
   // Drop what wasn't given, so nothing is sent as null or "".

@@ -518,6 +518,7 @@ export default function FinancialDetails({
                       onChange={(e) =>
                         handleLoanUpdate(index, 'loanType', e.target.value)
                       }
+                      error={errors[`loanType_${index}`]}
                       required
                     />
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

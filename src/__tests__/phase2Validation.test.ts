@@ -224,9 +224,19 @@ describe('Bug 16 — Personal details character validation', () => {
       expect(errors.firstName).toBeUndefined();
     });
 
-    it('accepts Devanagari name ("राम")', () => {
+    // Changed with the LOS → CRM push: the Lender CRM intake accepts a first
+    // name in English letters only (its NAME_RE), and LOS has no admin panel to
+    // show a CRM rejection, so the form now refuses what the CRM would.
+    // Middle and last names keep the Unicode rule (the CRM only checks their length).
+    it('refuses a Devanagari first name ("राम"), because the CRM intake would', () => {
       const errors = validateFormStep('personal', base({ firstName: 'राम' }));
-      expect(errors.firstName).toBeUndefined();
+      expect(errors.firstName).toMatch(/English letters/);
+    });
+
+    it('still accepts a Devanagari middle or last name', () => {
+      const errors = validateFormStep('personal', base({ middleName: 'राम', lastName: 'शर्मा' }));
+      expect(errors.middleName).toBeUndefined();
+      expect(errors.lastName).toBeUndefined();
     });
   });
 

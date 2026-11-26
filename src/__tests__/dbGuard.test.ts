@@ -1,6 +1,6 @@
 /**
- * src/lib/dbGuard.ts: seed and the CRM push refuse a remote MONGODB_URI outside
- * production unless ALLOW_REMOTE_DB=true; the push is always allowed in production.
+ * src/lib/dbGuard.ts: the CRM push refuses a remote MONGODB_URI outside
+ * production unless ALLOW_REMOTE_DB=true, and always runs in production.
  */
 import { checkDbGuard, isRemoteMongoUri, mongoHosts } from '@/lib/dbGuard';
 
@@ -22,21 +22,18 @@ describe('dbGuard', () => {
     expect(isRemoteMongoUri('not a uri')).toBe(true);
   });
 
-  it('a remote DB in development blocks seed and push, unless ALLOW_REMOTE_DB=true', () => {
-    for (const action of ['seed', 'crm-push'] as const) {
-      expect(checkDbGuard(action, env({ MONGODB_URI: ATLAS, NODE_ENV: 'development' })).allowed).toBe(false);
-      expect(checkDbGuard(action, env({ MONGODB_URI: ATLAS, NODE_ENV: 'development', ALLOW_REMOTE_DB: 'true' })).allowed).toBe(true);
-      expect(checkDbGuard(action, env({ MONGODB_URI: ATLAS, ALLOW_REMOTE_DB: 'yes' })).allowed).toBe(false);
-      expect(checkDbGuard(action, env({ MONGODB_URI: 'mongodb://localhost:27017/x' })).allowed).toBe(true);
-    }
+  it('a remote DB in development blocks the push, unless ALLOW_REMOTE_DB=true', () => {
+    expect(checkDbGuard('crm-push', env({ MONGODB_URI: ATLAS, NODE_ENV: 'development' })).allowed).toBe(false);
+    expect(checkDbGuard('crm-push', env({ MONGODB_URI: ATLAS, NODE_ENV: 'development', ALLOW_REMOTE_DB: 'true' })).allowed).toBe(true);
+    expect(checkDbGuard('crm-push', env({ MONGODB_URI: ATLAS, ALLOW_REMOTE_DB: 'yes' })).allowed).toBe(false);
+    expect(checkDbGuard('crm-push', env({ MONGODB_URI: 'mongodb://localhost:27017/x' })).allowed).toBe(true);
   });
 
-  it('production always pushes, but never seeds a remote DB without the flag', () => {
+  it('production always pushes', () => {
     expect(checkDbGuard('crm-push', env({ MONGODB_URI: ATLAS, NODE_ENV: 'production' })).allowed).toBe(true);
-    expect(checkDbGuard('seed', env({ MONGODB_URI: ATLAS, NODE_ENV: 'production' })).allowed).toBe(false);
   });
 
   it('no MONGODB_URI means the local default', () => {
-    expect(checkDbGuard('seed', env({})).allowed).toBe(true);
+    expect(checkDbGuard('crm-push', env({})).allowed).toBe(true);
   });
 });

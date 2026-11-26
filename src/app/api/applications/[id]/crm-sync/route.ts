@@ -1,18 +1,22 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Application from '@/models/Application';
-import { requireAdminRole } from '@/lib/apiAuth';
 import { syncApplication } from '@/lib/crmSync';
+import { checkCronSecret } from '@/lib/cronSecret';
 
 /**
- * POST /api/applications/:id/crm-sync — the admin "Retry CRM sync" button.
- * Pushes this one application now, including one the cron has stopped retrying
- * (a CRM validation failure, or 10 failed tries). Answers with the outcome and
- * the application's CRM fields as they are now.
+ * POST /api/applications/:id/crm-sync — push ONE application to the CRM now,
+ * including one the cron has stopped retrying (a CRM validation failure, or
+ * 10 failed tries). For ops, after a fix on the CRM side; the ids come from
+ * GET /api/integrations/crm/status. Protected by x-cron-secret (LOS has no
+ * admin sessions any more). Answers with the outcome and the application's
+ * CRM sync fields only, never applicant data.
+ *
+ *   curl -X POST -H "x-cron-secret: $CRM_RETRY_CRON_SECRET" https://<los>/api/applications/<id>/crm-sync
  */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireAdminRole();
-  if (auth.error) return auth.error;
+  const refused = checkCronSecret(request);
+  if (refused) return refused;
 
   const { id } = await params;
   const result = await syncApplication(id, { force: true });
@@ -22,7 +26,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   await dbConnect();
   const crm = await Application.findById(id)
-    .select('crmLeadId crmSyncStatus crmSyncAttempts crmLastError crmSyncedAt crmRetryable crmValidationErrors crmNextAttemptAt')
+    .select('-_id crmLeadId crmSyncStatus crmSyncAttempts crmLastError crmSyncedAt crmRetryable crmValidationErrors crmNextAttemptAt')
     .lean();
   return NextResponse.json({ result, crm });
 }

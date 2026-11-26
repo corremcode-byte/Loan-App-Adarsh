@@ -110,6 +110,17 @@ describeLive('LIVE: an LOS application becomes an LMS-ready CRM lead', () => {
     expect(kyc.body).toMatchObject({ pan: true, aadhaar: true });
   });
 
+  it('the CRM lead shows the LOS eligibility as real fields (score, status, expected EMI), not as notes', async () => {
+    const { body } = await crm('GET', `/leads/${stored.crmLeadId}`);
+    expect(Number(body.lead.los_eligibility_score)).toBe(stored.eligibilityScore);
+    expect(body.lead.los_eligibility_status).toBe(stored.eligibilityStatus);
+    expect(Number(body.lead.los_expected_emi)).toBeCloseTo(stored.expectedEMI, 2);
+    expect(body.lead.notes || '').not.toMatch(/LOS eligibility/);
+    // ...and the lead list can filter on it.
+    const list = await crm('GET', `/leads?losEligibilityStatus=${stored.eligibilityStatus}&search=E2E-Test&page=1&pageSize=200`);
+    expect(list.body.leads.map((l: { id: string }) => l.id)).toContain(stored.crmLeadId);
+  });
+
   it('the CRM readiness check shows missingFields: []', async () => {
     const { status, body } = await crm('GET', `/loan-servicing/leads/${stored.crmLeadId}/readiness`);
     expect(status).toBe(200);
@@ -123,5 +134,47 @@ describeLive('LIVE: an LOS application becomes an LMS-ready CRM lead', () => {
     const again = await mongoose.connection.collection('applications').findOne({ _id: new mongoose.Types.ObjectId(losId) });
     expect(again?.crmSyncStatus).toBe('sent');
     expect(again?.crmLeadId).toBe(stored.crmLeadId);
+  });
+
+  it('the status route needs the secret, counts it as sent, and carries no personal data', async () => {
+    expect((await fetch(`${LOS}/api/integrations/crm/status`)).status).toBe(401);
+    const res = await fetch(`${LOS}/api/integrations/crm/status`, { headers: { 'x-cron-secret': String(process.env.CRM_RETRY_CRON_SECRET) } });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.counts.sent).toBeGreaterThanOrEqual(1);
+    const text = JSON.stringify(body);
+    for (const personal of ['E2E-Test', 'Applicant', application.email, application.panNumber, 'MG Road']) expect(text).not.toContain(personal);
+  });
+});
+
+describeLive('LIVE: the LOS admin panel is gone', () => {
+  it.each([
+    ['GET', '/admin'],
+    ['GET', '/admin/login'],
+    ['GET', '/admin/dashboard'],
+    ['GET', '/api/applications'],
+    ['GET', '/api/applications/6650f1a2b3c4d5e6f7a8b9c0'],
+    ['PATCH', '/api/applications/6650f1a2b3c4d5e6f7a8b9c0'],
+    ['DELETE', '/api/applications/6650f1a2b3c4d5e6f7a8b9c0'],
+    ['GET', '/api/admin/members'],
+    ['POST', '/api/admin/members'],
+    ['GET', '/api/seed'],
+    ['GET', '/api/auth/session'],
+  ])('%s %s answers 404', async (method, url) => {
+    const res = await fetch(`${LOS}${url}`, { method, redirect: 'manual' });
+    expect(res.status).toBe(404);
+  });
+
+  it('the public pages are up and link nowhere near /admin', async () => {
+    for (const url of ['/', '/apply', '/thank-you', '/emi-calculator']) {
+      const res = await fetch(`${LOS}${url}`);
+      expect(res.status).toBe(200);
+      expect(await res.text()).not.toMatch(/href="\/admin/);
+    }
+  });
+
+  it('the one-application retry needs the secret now (no admin session exists)', async () => {
+    const res = await fetch(`${LOS}/api/applications/6650f1a2b3c4d5e6f7a8b9c0/crm-sync`, { method: 'POST' });
+    expect(res.status).toBe(401);
   });
 });

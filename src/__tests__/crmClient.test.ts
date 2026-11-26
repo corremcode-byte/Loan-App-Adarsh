@@ -64,8 +64,20 @@ describe('mapApplicationToCrmIntake: the exact CRM intake contract', () => {
       interestRate: 11.5,
       existingLoans: [{ loanType: 'car', outstandingAmount: 120000, emi: 6500, tenure: 'monthly' }],
       collateral: { propertyType: 'residential', estimatedValue: 4500000, ownershipStatus: 'self-owned', propertyAddress: '12 MG Road, Pune' },
-      notes: 'LOS eligibility 72/100 (likely approved); expected EMI ₹16500/month',
+      losEligibilityScore: 72,
+      losEligibilityStatus: 'likely_approved',
+      losExpectedEmi: 16500,
     });
+  });
+
+  it('sends the LOS eligibility as the CRM fields (contract v3), never as text in notes', () => {
+    const p = mapApplicationToCrmIntake(app());
+    expect(p).not.toHaveProperty('notes');
+    expect(mapApplicationToCrmIntake(app({ eligibilityStatus: 'pending', eligibilityScore: 0, expectedEMI: 0 }))).toMatchObject({ losEligibilityScore: 0, losEligibilityStatus: 'pending' });
+    expect(mapApplicationToCrmIntake(app({ expectedEMI: 0 }))).not.toHaveProperty('losExpectedEmi');
+    expect(mapApplicationToCrmIntake(app({ expectedEMI: 16543.678 })).losExpectedEmi).toBe(16543.68);
+    expect(mapApplicationToCrmIntake(app({ eligibilityStatus: 'weird' }))).not.toHaveProperty('losEligibilityStatus');
+    expect(mapApplicationToCrmIntake(app({ eligibilityScore: 140 }))).not.toHaveProperty('losEligibilityScore');
   });
 
   it('uses the CRM names, never the LMS ones', () => {

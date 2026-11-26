@@ -8,28 +8,15 @@ import { syncApplication } from '@/lib/crmSync';
 import { runAfterResponse } from '@/lib/afterResponse';
 import { calculateEMI } from '@/lib/emi';
 import { validateDOB } from '@/lib/dobValidation';
-import { requireAdminRole } from '@/lib/apiAuth';
+import { validateForCrm } from '@/lib/crmRules';
 
-// GET all applications (for admin dashboard)
-export async function GET() {
-  const auth = await requireAdminRole();
-  if (auth.error) return auth.error;
+// LOS has no admin panel (INTEGRATION_BRIEF §6.3a): this route only accepts new
+// applications. Listing, reviewing and deciding on them happen in the Lender CRM.
 
-  try {
-    await dbConnect();
-
-    const applications = await Application.find({})
-      .sort({ createdAt: -1 })
-      .lean();
-
-    return NextResponse.json(applications);
-  } catch (error) {
-    console.error('Error fetching applications:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch applications' },
-      { status: 500 }
-    );
-  }
+// GET used to list every application for the admin panel. Answer 404, as for
+// any other removed admin route (not 405, which would say the route exists).
+export function GET() {
+  return NextResponse.json({ error: 'Not found' }, { status: 404 });
 }
 
 // POST new application
@@ -143,6 +130,16 @@ export async function POST(request: Request) {
     const eligibilityResult = calculateEligibility(data);
     data.eligibilityScore = eligibilityResult.score;
     data.eligibilityStatus = eligibilityResult.status;
+
+    // Everything the Lender CRM's intake would refuse is refused here, because
+    // nobody in LOS would ever see a CRM rejection (crmRules.ts, same rules).
+    const crmErrors = validateForCrm(data);
+    if (Object.keys(crmErrors).length) {
+      return NextResponse.json(
+        { error: `Validation failed: ${Object.keys(crmErrors).join(', ')}`, errors: crmErrors },
+        { status: 400 }
+      );
+    }
 
     // Create application. It is saved first, as pending for the CRM.
     data.crmSyncStatus = 'pending';

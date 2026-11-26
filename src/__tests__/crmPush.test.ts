@@ -17,14 +17,10 @@ const mockAfterTasks: Array<() => Promise<unknown>> = [];
 jest.mock('@/lib/afterResponse', () => ({
   runAfterResponse: jest.fn((_name: string, task: () => Promise<unknown>) => { mockAfterTasks.push(task); }),
 }));
-jest.mock('@/lib/apiAuth', () => ({
-  requireAdminRole: jest.fn().mockResolvedValue({ session: { user: { role: 'admin' } }, error: null }),
-  requireSession: jest.fn().mockResolvedValue({ session: { user: { role: 'admin' } }, error: null }),
-}));
-
 type Handler = (req: Request, ctx?: unknown) => Promise<Response>;
 let postApplication: Handler;
 let postRetry: Handler;
+let getStatus: Handler;
 let postAdminRetry: (req: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let Application: any;
@@ -35,7 +31,12 @@ const runAfterTasks = async () => { while (mockAfterTasks.length) await mockAfte
 const json = (body: unknown, headers: Record<string, string> = {}) =>
   new Request('http://localhost/api', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
 const cron = (secret = CRON_SECRET) => postRetry(new Request('http://localhost/api/integrations/crm/retry', { method: 'POST', headers: { 'x-cron-secret': secret } }));
-const adminRetry = (id: string) => postAdminRetry(new Request(`http://localhost/api/applications/${id}/crm-sync`, { method: 'POST' }), { params: Promise.resolve({ id }) });
+/** The one-application retry (was the admin button): now protected by x-cron-secret. */
+const adminRetry = (id: string, secret: string | null = CRON_SECRET) => postAdminRetry(
+  new Request(`http://localhost/api/applications/${id}/crm-sync`, { method: 'POST', headers: secret ? { 'x-cron-secret': secret } : {} }),
+  { params: Promise.resolve({ id }) }
+);
+const status = (secret: string | null = CRON_SECRET) => getStatus(new Request('http://localhost/api/integrations/crm/status', { headers: secret ? { 'x-cron-secret': secret } : {} }));
 const load = (id: string) => Application.findById(id).lean();
 /** Time passing: make every scheduled retry due now. */
 const makeDue = () => Application.updateMany({}, { $set: { crmNextAttemptAt: new Date(Date.now() - 1000) } });
@@ -72,6 +73,7 @@ beforeAll(async () => {
   delete process.env.CRM_INTAKE_HMAC_SECRET;
   ({ POST: postApplication } = await import('../app/api/applications/route'));
   ({ POST: postRetry } = await import('../app/api/integrations/crm/retry/route'));
+  ({ GET: getStatus } = await import('../app/api/integrations/crm/status/route'));
   ({ POST: postAdminRetry } = await import('../app/api/applications/[id]/crm-sync/route'));
   Application = (await import('../models/Application')).default;
   await (await import('../lib/mongodb')).default(); // connect now: the cleanup below runs before any route does
@@ -302,5 +304,105 @@ describe('Part B: push to the CRM after the response', () => {
       process.env.MONGODB_URI = uri;
     }
     expect((await load(id!)).crmSyncStatus).toBe('pending');
+  });
+
+  it('sends the LOS eligibility as the CRM fields, not in notes', async () => {
+    const { id } = await submit();
+    await runAfterTasks();
+    const sent = crm.leads.get(id!)!.body;
+    expect(sent).not.toHaveProperty('notes');
+    expect(typeof sent.losEligibilityScore).toBe('number');
+    expect(['likely_approved', 'likely_rejected', 'pending']).toContain(sent.losEligibilityStatus);
+    expect(sent.losExpectedEmi).toBeGreaterThan(0);
+    const stored = await load(id!);
+    expect(sent.losEligibilityScore).toBe(stored.eligibilityScore);
+    expect(sent.losEligibilityStatus).toBe(stored.eligibilityStatus);
+  });
+});
+
+describe('Part 2: no admin panel; ops use secret-protected routes', () => {
+  it('the one-application retry needs x-cron-secret (no admin session any more)', async () => {
+    crm.mode = 'validation';
+    const { id } = await submit();
+    await runAfterTasks();
+    crm.mode = 'up';
+    expect((await adminRetry(id!, null)).status).toBe(401);
+    expect((await adminRetry(id!, 'not-the-secret')).status).toBe(401);
+    const ok = await adminRetry(id!);
+    expect(ok.status).toBe(200);
+    const body = await ok.json();
+    expect(body.result.outcome).toBe('sent');
+    expect(body.crm).toMatchObject({ crmSyncStatus: 'sent' });
+    expect(JSON.stringify(body)).not.toMatch(/Asha|asha\.rao|ABCDE1234F|234567890123/);
+    expect((await adminRetry('6650f1a2b3c4d5e6f7a8b9c0')).status).toBe(404);
+  });
+
+  it('GET /api/integrations/crm/status needs x-cron-secret', async () => {
+    expect((await status(null)).status).toBe(401);
+    expect((await status('wrong')).status).toBe(401);
+    const saved = process.env.CRM_RETRY_CRON_SECRET;
+    delete process.env.CRM_RETRY_CRON_SECRET;
+    try {
+      expect((await status()).status).toBe(503);
+    } finally {
+      process.env.CRM_RETRY_CRON_SECRET = saved;
+    }
+  });
+
+  it('status counts applications by sync status and lists failed ones by id only, with no personal data', async () => {
+    const sentApp = await submit();
+    await runAfterTasks();
+    crm.mode = 'validation';
+    const failedApp = await submit({ firstName: 'Ravi', lastName: 'Kumar', email: 'ravi.kumar@example.com', panNumber: 'PQRSX6789K' });
+    await runAfterTasks();
+    crm.mode = 'down';
+    const retryingApp = await submit();
+    await runAfterTasks();
+    const saved = process.env.CRM_INTAKE_URL;
+    delete process.env.CRM_INTAKE_URL;
+    const pendingApp = await submit();
+    process.env.CRM_INTAKE_URL = saved;
+
+    const res = await status();
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.counts).toEqual({ pending: 1, sent: 1, failed: 2 });
+    const byId = Object.fromEntries(body.failed.map((f: { id: string }) => [f.id, f]));
+    expect(byId[failedApp.id!]).toMatchObject({ attempts: 1, autoRetry: false, rejectedFields: ['address.pincode', 'gender'] });
+    expect(byId[retryingApp.id!]).toMatchObject({ attempts: 1, autoRetry: true, error: 'CRM error (HTTP 503)', rejectedFields: [] });
+    expect(Object.keys(byId[failedApp.id!]).sort()).toEqual(['attempts', 'autoRetry', 'error', 'id', 'lastTriedAt', 'nextAttemptAt', 'rejectedFields']);
+    expect(body.failed.map((f: { id: string }) => f.id)).not.toContain(sentApp.id);
+    expect(body.failed.map((f: { id: string }) => f.id)).not.toContain(pendingApp.id);
+
+    const text = JSON.stringify(body);
+    // Names, contacts and KYC: none may appear (digit-only values could collide with ids or times, so they're covered by the key list above).
+    for (const personal of ['Ravi', 'Kumar', 'ravi.kumar', 'PQRSX6789K', 'ABCDE1234F', 'Asha', 'Rao Traders', '27AAPFU0939F1ZV', 'MG Road', 'Pune']) {
+      expect(text).not.toContain(personal);
+    }
+  });
+
+  it('a form value the CRM would refuse is refused by LOS itself (400 with field errors), and nothing is saved or pushed', async () => {
+    const cases: Array<[Record<string, unknown>, string]> = [
+      [{ address: { street: '12 MG Road', city: 'Pune', state: 'Maharashtra', pincode: '011001' } }, 'address.pincode'],
+      [{ firstName: 'अमित' }, 'firstName'],
+      [{ email: 'asha..rao@example.com' }, 'email'],
+      [{ aadhaarNumber: '23456789012a' }, 'aadhaarNumber'],
+      [{ preferredTenure: 36.5 }, 'preferredTenure'],
+      [{ gender: 'm' }, 'gender'],
+      [{ existingLoans: [{ loanType: '', outstandingAmount: 1000, emi: 100, tenure: 'monthly' }] }, 'existingLoans.0.loanType'],
+      [{ existingLoans: [{ loanType: 'car', outstandingAmount: 1000, emi: 100, tenure: 'weekly' }] }, 'existingLoans.0.tenure'],
+      [{ collateral: { propertyType: 'boat', estimatedValue: 4500000, ownershipStatus: 'self-owned', propertyAddress: 'x' } }, 'collateral.propertyType'],
+      [{ phoneNumber: '98765' }, 'phoneNumber'],
+    ];
+    const before = await Application.countDocuments();
+    for (const [override, field] of cases) {
+      const { res, body } = await submit(override);
+      expect(res.status).toBe(400);
+      expect(body.errors).toHaveProperty([field]);
+      expect(body.error).toMatch(/^Validation failed: /);
+    }
+    expect(await Application.countDocuments()).toBe(before);
+    expect(mockAfterTasks).toHaveLength(0);
+    expect(crm.requests).toHaveLength(0);
   });
 });
