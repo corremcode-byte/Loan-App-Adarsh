@@ -89,18 +89,6 @@ export default function SiteHeader({ variant = 'public', sticky = true }: SiteHe
             {/* Desktop actions */}
             <div className="hidden md:flex items-center gap-5">
               <Link
-                href="/admin/login"
-                aria-current={isActive('/admin/login') ? 'page' : undefined}
-                className={`text-sm font-medium transition-colors ${
-                  isActive('/admin/login')
-                    ? 'text-navy'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Team Login
-              </Link>
-
-              <Link
                 href="/apply"
                 className="inline-flex items-center justify-center bg-gold text-navy-dark hover:bg-gold-dark font-bold text-sm px-5 py-2 rounded-lg shadow-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-gold/50 focus:ring-offset-2 active:scale-[0.98]"
               >
@@ -158,20 +146,6 @@ export default function SiteHeader({ variant = 'public', sticky = true }: SiteHe
                   </Link>
                 );
               })}
-
-              {/* Team Login — utility, slightly de-emphasised */}
-              <Link
-                href="/admin/login"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-current={isActive('/admin/login') ? 'page' : undefined}
-                className={`flex items-center w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                  isActive('/admin/login')
-                    ? 'text-navy bg-navy/[0.06]'
-                    : 'text-slate-500 hover:text-navy hover:bg-slate-50'
-                }`}
-              >
-                Team Login
-              </Link>
             </div>
 
             {/* Primary CTA */}

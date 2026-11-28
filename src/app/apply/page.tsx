@@ -18,6 +18,10 @@ import { ApplicationFormData, Collateral, ExistingLoan, EligibilityResult as Eli
 import { recommendLoanSlab, formatSlabAmount, SlabRecommendationResult } from '@/lib/loanSlabRecommendation';
 import { validateFormStep } from '@/lib/formValidation';
 import { validateGSTIN } from '@/lib/gstinValidation';
+import {
+  SIGNATURE_BYTES, allowedDocumentKinds, checkDocumentFile, checkDocumentSet, type DocumentKind,
+} from '@/lib/documentRules';
+import { isValidSubmissionKey, newSubmissionKey } from '@/lib/submissionKey';
 
 const initialFormData: ApplicationFormData = {
   phoneNumber: '',
@@ -58,8 +62,9 @@ const steps: { key: FormStep; label: string }[] = [
   { key: 'loan-type', label: 'Type' },
   { key: 'personal', label: 'Personal' },
   { key: 'address', label: 'Address' },
-  { key: 'documents', label: 'Documents' },
+  // Documents come after Financial: whether a salary slip is asked for depends on the occupation chosen there.
   { key: 'financial', label: 'Financial' },
+  { key: 'documents', label: 'Documents' },
   { key: 'loan-details', label: 'Loan' },
   { key: 'review', label: 'Review' },
 ];
@@ -72,7 +77,7 @@ const DRAFT_STORAGE_KEY = 'loanease_apply_draft';
 const DRAFT_VERSION = 'v1';
 const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
 
-function saveDraft(formData: ApplicationFormData): void {
+function saveDraft(formData: ApplicationFormData, submissionKey: string): void {
   if (!formData.phoneNumber) return;
   try {
     sessionStorage.setItem(
@@ -80,6 +85,9 @@ function saveDraft(formData: ApplicationFormData): void {
       JSON.stringify({
         _version: DRAFT_VERSION,
         _savedAt: Date.now(),
+        // This form's id (lib/submissionKey.ts): kept with the draft, so a
+        // reload and a resubmit of the same form still send the same key.
+        submissionKey,
         phoneNumber:       formData.phoneNumber,
         loanType:          formData.loanType,
         firstName:         formData.firstName,
@@ -235,6 +243,20 @@ function loadDraft(): Partial<ApplicationFormData> | null {
   }
 }
 
+/** The submission key saved with a still-valid draft, if any. */
+function loadDraftSubmissionKey(): string | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!d || d._version !== DRAFT_VERSION) return null;
+    if (typeof d._savedAt !== 'number' || Date.now() - d._savedAt > DRAFT_MAX_AGE_MS) return null;
+    return isValidSubmissionKey(d.submissionKey) ? d.submissionKey : null;
+  } catch {
+    return null;
+  }
+}
+
 function clearDraft(): void {
   try {
     sessionStorage.removeItem(DRAFT_STORAGE_KEY);
@@ -254,6 +276,39 @@ export default function ApplyPage() {
   // Lifted from FinancialDetails — needed in validateStep for submission-path GSTIN validation.
   const [gstinNumber, setGstinNumber] = useState('');
 
+  // Uploaded documents. Kept in memory only, never in the draft: after a reload
+  // they have to be chosen again. A file that fails the checks is not kept;
+  // its message stays in documentFileErrors until another file is chosen.
+  const [documentFiles, setDocumentFiles] = useState<Partial<Record<DocumentKind, File>>>({});
+  const [documentFileErrors, setDocumentFileErrors] = useState<Record<string, string>>({});
+
+  const handleDocumentFile = useCallback(async (kind: DocumentKind, file: File | null) => {
+    const key = `document_${kind}`;
+    setErrors((prev) => ({ ...prev, [key]: '' }));
+    if (!file) {
+      setDocumentFiles((prev) => { const next = { ...prev }; delete next[kind]; return next; });
+      setDocumentFileErrors((prev) => ({ ...prev, [key]: '' }));
+      return;
+    }
+    // The same checks as the server and the CRM, including the file's real bytes.
+    let head = new Uint8Array();
+    try { head = new Uint8Array(await file.slice(0, SIGNATURE_BYTES).arrayBuffer()); } catch { /* unreadable: fails below */ }
+    const problem = checkDocumentFile({ name: file.name, type: file.type, size: file.size, head });
+    if (problem) {
+      setDocumentFiles((prev) => { const next = { ...prev }; delete next[kind]; return next; });
+      setDocumentFileErrors((prev) => ({ ...prev, [key]: problem }));
+      return;
+    }
+    setDocumentFiles((prev) => ({ ...prev, [kind]: file }));
+    setDocumentFileErrors((prev) => ({ ...prev, [key]: '' }));
+  }, []);
+
+  /** The chosen files this applicant may send (a salary slip only while salaried). */
+  const filesToSend = (): Partial<Record<DocumentKind, File>> => {
+    const allowed = allowedDocumentKinds(formData);
+    return Object.fromEntries(Object.entries(documentFiles).filter(([k]) => allowed.includes(k as DocumentKind)));
+  };
+
   const handleGstinChange = useCallback((value: string) => {
     setGstinNumber(value);
     setErrors((prev) => ({ ...prev, gstin: '' }));
@@ -261,10 +316,18 @@ export default function ApplyPage() {
 
   // Prevents the save effect from recreating the draft after a successful submission
   const submittedRef = useRef(false);
+  // True while a submit request is in flight: a second click before React
+  // re-renders the disabled button is ignored.
+  const submittingRef = useRef(false);
+  // This form's submission key, made when the wizard starts (or restored with
+  // the draft). The server returns the stored application for a key it has
+  // already seen, so the same form is never stored or sent to the CRM twice.
+  const submissionKeyRef = useRef('');
 
   // Restore draft on mount. sessionStorage is not available during SSR, so this
   // runs only on the client after hydration.
   useEffect(() => {
+    submissionKeyRef.current = loadDraftSubmissionKey() || newSubmissionKey();
     const draft = loadDraft();
     if (!draft) return;
     setFormData({
@@ -281,7 +344,7 @@ export default function ApplyPage() {
   // Persist allowed fields on every formData change, unless already submitted
   useEffect(() => {
     if (submittedRef.current) return;
-    saveDraft(formData);
+    saveDraft(formData, submissionKeyRef.current);
   }, [formData]);
 
   // Warn before leaving a started, incomplete application
@@ -355,6 +418,10 @@ export default function ApplyPage() {
       const gstinValidationError = validateGSTIN(gstinNumber);
       if (gstinValidationError) newErrors.gstin = gstinValidationError;
     }
+    if (currentStep === 'documents') {
+      Object.assign(newErrors, checkDocumentSet(formData, filesToSend()));
+      for (const [key, message] of Object.entries(documentFileErrors)) if (message) newErrors[key] = message;
+    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -403,21 +470,41 @@ export default function ApplyPage() {
   };
 
   const handleSubmit = async () => {
+    if (submittingRef.current || submittedRef.current) return;
+    submittingRef.current = true;
+    if (!submissionKeyRef.current) submissionKeyRef.current = newSubmissionKey();
     setLoading(true);
     try {
-      const response = await fetch('/api/applications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...formData,
-          aadhaarNumber: formData.aadhaarNumber.replace(/\s/g, ''),
-        }),
-      });
-      const data = await response.json();
+      // One multipart request: the application as JSON, plus one part per document.
+      const body = new FormData();
+      body.append('application', JSON.stringify({
+        ...formData,
+        aadhaarNumber: formData.aadhaarNumber.replace(/\s/g, ''),
+        submissionKey: submissionKeyRef.current,
+        // The GSTIN lives in page state (FinancialDetails), so it was never submitted.
+        ...(formData.occupation === 'business' && gstinNumber.trim()
+          ? { gstinNumber: gstinNumber.trim().toUpperCase() }
+          : {}),
+      }));
+      for (const [kind, file] of Object.entries(filesToSend())) {
+        if (file) body.append(`document.${kind}`, file, file.name);
+      }
+      const response = await fetch('/api/applications', { method: 'POST', body });
+      const data = await response.json().catch(() => ({}));
       if (data.success) {
         submittedRef.current = true;
         clearDraft();
         router.push('/thank-you');
+      } else if (data.errors && Object.keys(data.errors).some((k) => k.startsWith('document_'))) {
+        // A document problem the server found: back to the Documents step, with the messages.
+        setErrors(data.errors);
+        setCurrentStep('documents');
+        scrollToFirstError();
+      } else if (response.status === 409 && data.error) {
+        // This form was already submitted with another phone number.
+        alert(data.error);
+      } else if (response.status === 413) {
+        alert(data.error || 'Your documents are too large. Each file may be at most 5 MB.');
       } else {
         alert('Failed to submit application. Please try again.');
       }
@@ -425,6 +512,7 @@ export default function ApplyPage() {
       console.error('Error submitting application:', error);
       alert('An error occurred. Please try again.');
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
@@ -490,9 +578,13 @@ export default function ApplyPage() {
             data={{
               panNumber: formData.panNumber,
               aadhaarNumber: formData.aadhaarNumber,
+              loanType: formData.loanType,
+              occupation: formData.occupation,
             }}
             onChange={updateFormData}
-            errors={errors}
+            files={documentFiles}
+            onFileChange={handleDocumentFile}
+            errors={{ ...errors, ...Object.fromEntries(Object.entries(documentFileErrors).filter(([, m]) => m)) }}
           />
         );
 
@@ -651,7 +743,7 @@ export default function ApplyPage() {
                     <Button variant="outline" onClick={() => setShowEligibility(false)} disabled={loading}>
                       Edit Application
                     </Button>
-                    <Button onClick={handleSubmit} loading={loading}>
+                    <Button onClick={handleSubmit} loading={loading} disabled={loading}>
                       Submit Application
                     </Button>
                   </div>

@@ -42,10 +42,19 @@ jest.mock('@/lib/emi', () => ({
   formatCurrency: jest.fn().mockReturnValue(''),
 }));
 
+// GridFS is not involved here (no database): the documents are only checked, then "stored" by this stand-in.
+jest.mock('@/lib/documentStore', () => ({
+  __esModule: true,
+  saveDocument: jest.fn(async () => ({ fileId: new (jest.requireActual('mongoose').Types.ObjectId)(), size: 1, sha256: 'x' })),
+  deleteDocument: jest.fn(async () => undefined),
+  readDocumentForCrmPush: jest.fn(async () => null),
+}));
+
 // ── Imports ───────────────────────────────────────────────────────────────────
 
 import Application from '@/models/Application';
 import { POST as postApplications } from '../app/api/applications/route';
+import { applicationRequest } from './helpers/documents';
 import { POST as postEligibility } from '../app/api/eligibility/route';
 import { validateFormStep } from '../lib/formValidation';
 import { ApplicationFormData } from '../types';
@@ -139,37 +148,37 @@ beforeEach(() => {
 
 describe('POST /api/applications — loanAmount guards', () => {
   it('rejects loanAmount as null (Infinity/NaN serialise to null in JSON)', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), loanAmount: null }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), loanAmount: null }));
     expect(res.status).toBe(400);
   });
 
   it('rejects loanAmount = -1', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), loanAmount: -1 }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), loanAmount: -1 }));
     expect(res.status).toBe(400);
   });
 
   it('rejects loanAmount = 0 (old code had falsy-bypass; new guard catches it)', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), loanAmount: 0 }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), loanAmount: 0 }));
     expect(res.status).toBe(400);
   });
 
   it('rejects loanAmount as string "500000"', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), loanAmount: '500000' }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), loanAmount: '500000' }));
     expect(res.status).toBe(400);
   });
 
   it('rejects loanAmount > ₹100 Crore', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), loanAmount: 1_00_00_00_001 }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), loanAmount: 1_00_00_00_001 }));
     expect(res.status).toBe(400);
   });
 
   it('accepts loanAmount = ₹100 Crore exactly (at limit)', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), loanAmount: 1_00_00_00_000 }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), loanAmount: 1_00_00_00_000 }));
     expect(res.status).toBe(200);
   });
 
   it('accepts loanAmount = ₹500,000 (well within limit)', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), loanAmount: 500_000 }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), loanAmount: 500_000 }));
     expect(res.status).toBe(200);
   });
 });
@@ -178,32 +187,32 @@ describe('POST /api/applications — loanAmount guards', () => {
 
 describe('POST /api/applications — monthlyIncome guards', () => {
   it('rejects monthlyIncome as null', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), monthlyIncome: null }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), monthlyIncome: null }));
     expect(res.status).toBe(400);
   });
 
   it('rejects monthlyIncome = 0 (would cause division by zero in eligibility)', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), monthlyIncome: 0 }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), monthlyIncome: 0 }));
     expect(res.status).toBe(400);
   });
 
   it('rejects monthlyIncome = -1', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), monthlyIncome: -1 }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), monthlyIncome: -1 }));
     expect(res.status).toBe(400);
   });
 
   it('rejects monthlyIncome > ₹5 Crore', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), monthlyIncome: 5_00_00_001 }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), monthlyIncome: 5_00_00_001 }));
     expect(res.status).toBe(400);
   });
 
   it('accepts monthlyIncome = ₹5 Crore exactly (at limit)', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), monthlyIncome: 5_00_00_000 }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), monthlyIncome: 5_00_00_000 }));
     expect(res.status).toBe(200);
   });
 
   it('accepts monthlyIncome = ₹100,000', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), monthlyIncome: 100_000 }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), monthlyIncome: 100_000 }));
     expect(res.status).toBe(200);
   });
 });
@@ -218,32 +227,32 @@ describe('POST /api/applications — existingLoans outstandingAmount guard', () 
   });
 
   it('rejects negative outstandingAmount (can game analyzeDebtLoad score)', async () => {
-    const res = await postApplications(makeRequest(withLoan(-1)));
+    const res = await postApplications(applicationRequest(withLoan(-1)));
     expect(res.status).toBe(400);
   });
 
   it('rejects null outstandingAmount', async () => {
-    const res = await postApplications(makeRequest(withLoan(null)));
+    const res = await postApplications(applicationRequest(withLoan(null)));
     expect(res.status).toBe(400);
   });
 
   it('rejects non-array existingLoans', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), existingLoans: 'invalid' }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), existingLoans: 'invalid' }));
     expect(res.status).toBe(400);
   });
 
   it('rejects null entry in existingLoans array', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), existingLoans: [null] }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), existingLoans: [null] }));
     expect(res.status).toBe(400);
   });
 
   it('accepts outstandingAmount = 0', async () => {
-    const res = await postApplications(makeRequest(withLoan(0)));
+    const res = await postApplications(applicationRequest(withLoan(0)));
     expect(res.status).toBe(200);
   });
 
   it('accepts outstandingAmount = 100000', async () => {
-    const res = await postApplications(makeRequest(withLoan(100_000)));
+    const res = await postApplications(applicationRequest(withLoan(100_000)));
     expect(res.status).toBe(200);
   });
 });
@@ -252,17 +261,17 @@ describe('POST /api/applications — existingLoans outstandingAmount guard', () 
 
 describe('POST /api/applications — expectedEMI normalisation', () => {
   it('negative expectedEMI is reset to 0 and does not cause 400 (recalculation fires)', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), expectedEMI: -1 }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), expectedEMI: -1 }));
     expect(res.status).toBe(200);
   });
 
   it('positive expectedEMI is accepted unchanged', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), expectedEMI: 11122 }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), expectedEMI: 11122 }));
     expect(res.status).toBe(200);
   });
 
   it('null expectedEMI is normalised to 0 and does not cause 400', async () => {
-    const res = await postApplications(makeRequest({ ...minValidPayload(), expectedEMI: null }));
+    const res = await postApplications(applicationRequest({ ...minValidPayload(), expectedEMI: null }));
     expect(res.status).toBe(200);
   });
 });

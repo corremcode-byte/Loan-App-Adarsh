@@ -1,5 +1,8 @@
 import { ApplicationFormData, FormStep } from '@/types';
 import { validateDOB } from './dobValidation';
+// The Lender CRM's intake rules. Every application is sent to the CRM and LOS
+// has no admin panel to show a CRM rejection, so each step also checks them.
+import { isCrmFirstName, isCrmEmail, isCrmPincode, isCrmAadhaar, isCrmDateOfBirth, isWholeMonths, CRM_LIMITS } from './crmRules';
 
 // ─── Character-set patterns ──────────────────────────────────────────────────
 
@@ -68,6 +71,9 @@ export function validateFormStep(
         errors.firstName = `First name must be ${NAME_MAX_LENGTH} characters or fewer`;
       } else if (!NAME_PATTERN.test(formData.firstName.trim())) {
         errors.firstName = 'First name can only contain letters, spaces, hyphens, and apostrophes';
+      } else if (!isCrmFirstName(formData.firstName)) {
+        // CRM rule: English letters (and digits), starting with a letter or digit.
+        errors.firstName = 'First name must start with a letter and use English letters only';
       }
 
       // Bug 16: lastName — optional field but must be valid if provided, max 25 chars
@@ -90,7 +96,7 @@ export function validateFormStep(
 
       if (!formData.email.trim()) {
         errors.email = 'Email is required';
-      } else if (!EMAIL_PATTERN.test(formData.email)) {
+      } else if (!EMAIL_PATTERN.test(formData.email) || !isCrmEmail(formData.email)) {
         errors.email = 'Invalid email format';
       }
 
@@ -102,6 +108,7 @@ export function validateFormStep(
       } else {
         const dobError = validateDOB(formData.dateOfBirth);
         if (dobError) errors.dateOfBirth = dobError;
+        else if (!isCrmDateOfBirth(formData.dateOfBirth)) errors.dateOfBirth = 'Enter the date of birth as YYYY-MM-DD';
       }
 
       if (!formData.maritalStatus) errors.maritalStatus = 'Please select marital status';
@@ -129,7 +136,8 @@ export function validateFormStep(
 
       if (!formData.address.state) errors.state = 'State is required';
 
-      if (!formData.address.pincode || formData.address.pincode.length !== 6) {
+      // CRM rule: 6 digits, not starting with 0.
+      if (!formData.address.pincode || !isCrmPincode(formData.address.pincode)) {
         errors.pincode = 'Valid 6-digit PIN code is required';
       }
       break;
@@ -143,8 +151,8 @@ export function validateFormStep(
         errors.panNumber = 'PAN must be in the format AAAAA0000A (5 letters, 4 digits, 1 letter)';
       }
 
-      const aadhaar = formData.aadhaarNumber.replace(/\s/g, '');
-      if (!aadhaar || aadhaar.length !== 12) {
+      // CRM rule: exactly 12 digits (spaces are removed before sending).
+      if (!isCrmAadhaar(formData.aadhaarNumber)) {
         errors.aadhaarNumber = 'Valid 12-digit Aadhaar is required';
       }
       break;
@@ -205,7 +213,14 @@ export function validateFormStep(
           errors[`outstandingAmount_${i}`] =
             'Outstanding amount must not exceed ₹5,00,00,00,000 (500 Crore)';
         }
+        // CRM rule: every existing loan needs its type.
+        if (formData.hasExistingLoans !== 'no' && !loan.loanType?.trim()) {
+          errors[`loanType_${i}`] = 'Loan type is required';
+        }
       });
+      if (formData.existingLoans.length > CRM_LIMITS.existingLoansMax) {
+        errors.hasExistingLoans = `At most ${CRM_LIMITS.existingLoansMax} existing loans can be added`;
+      }
 
       // Bug 19: collateral fields for secured loans
       if (formData.loanType === 'secured') {
@@ -244,6 +259,7 @@ export function validateFormStep(
 
       // Bug 10: tenure must be explicitly selected
       if (!formData.preferredTenure) errors.preferredTenure = 'Tenure is required';
+      else if (!isWholeMonths(formData.preferredTenure)) errors.preferredTenure = 'Tenure must be a whole number of months';
 
       // Bug 2: interest rate minimum
       if (!formData.interestRate || formData.interestRate < 10.5) {

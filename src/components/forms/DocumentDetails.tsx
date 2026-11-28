@@ -1,23 +1,84 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 import Input from '@/components/ui/Input';
 import StepHeader from '@/components/apply/StepHeader';
+import {
+  DOCUMENT_ACCEPT, DOCUMENT_LABELS, MAX_DOCUMENT_MB, allowedDocumentKinds, requiredDocumentKinds, type DocumentKind,
+} from '@/lib/documentRules';
 
 interface DocumentDetailsProps {
   data: {
     panNumber: string;
     aadhaarNumber: string;
+    loanType: string;
+    occupation: string;
   };
   onChange: (field: string, value: string) => void;
+  /** The chosen file per document kind. */
+  files: Partial<Record<DocumentKind, File>>;
+  /** A file chosen (or null to remove it). The page checks it and sets errors[`document_<kind>`]. */
+  onFileChange: (kind: DocumentKind, file: File | null) => void;
   errors?: Record<string, string>;
+}
+
+const DOCUMENT_HINTS: Record<DocumentKind, string> = {
+  pan: 'A clear photo or scan of your PAN card',
+  aadhaar: 'A clear photo or scan of your Aadhaar card (front and back in one file if possible)',
+  bank_statement: 'Your latest bank statement, preferably the last 6 months',
+  salary_slip: 'Your latest salary slip',
+};
+
+const formatSize = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+
+function DocumentUpload({
+  kind, required, file, error, onFileChange,
+}: { kind: DocumentKind; required: boolean; file?: File; error?: string; onFileChange: (kind: DocumentKind, file: File | null) => void }) {
+  const inputId = `document-${kind}-${useId()}`;
+  const helperId = `${inputId}-helper`;
+  const errorId = `${inputId}-error`;
+  return (
+    <div className="w-full" data-document-kind={kind}>
+      <label htmlFor={inputId} className="block text-sm font-semibold text-foreground mb-1.5">
+        {DOCUMENT_LABELS[kind]}
+        {required ? <span className="text-red-500 ml-1" aria-hidden="true">*</span> : <span className="ml-1.5 text-xs font-normal text-slate-400">(optional)</span>}
+      </label>
+      <div className={`flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 ${error ? 'border-red-400 bg-red-50/30' : 'border-slate-200 bg-white'}`}>
+        <input
+          id={inputId}
+          type="file"
+          accept={DOCUMENT_ACCEPT}
+          required={required}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={[error ? errorId : null, helperId].filter(Boolean).join(' ')}
+          className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-navy/10 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-navy hover:file:bg-navy/15 sm:w-auto sm:flex-1"
+          onChange={(e) => onFileChange(kind, e.target.files?.[0] ?? null)}
+        />
+        {file && !error && (
+          <span className="text-xs font-medium text-emerald-700">
+            {formatSize(file.size)} selected
+          </span>
+        )}
+      </div>
+      <p id={helperId} className="mt-1.5 text-xs text-slate-500">
+        {DOCUMENT_HINTS[kind]}. PDF, JPG or PNG, up to {MAX_DOCUMENT_MB} MB.
+      </p>
+      {error && (
+        <p id={errorId} role="alert" className="mt-1 text-xs font-medium text-red-500">{error}</p>
+      )}
+    </div>
+  );
 }
 
 export default function DocumentDetails({
   data,
   onChange,
+  files,
+  onFileChange,
   errors = {},
 }: DocumentDetailsProps) {
+  const required = requiredDocumentKinds(data);
+  const shown = allowedDocumentKinds(data);
   const formatPAN = (value: string) => {
     // Bug 18: strip non-alphanumeric chars first, then uppercase and trim to 10
     return value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 10);
@@ -38,7 +99,7 @@ export default function DocumentDetails({
       <div className="bg-white border border-slate-100 rounded-2xl shadow-sm p-7 sm:p-9">
         <StepHeader
           title="Document Details"
-          description="Please provide your KYC document numbers"
+          description="Please provide your KYC document numbers and upload your documents"
         />
 
         <div className="space-y-5">
@@ -66,6 +127,20 @@ export default function DocumentDetails({
             required
           />
 
+          <div className="border-t border-slate-100 pt-5 space-y-5">
+            <p className="text-sm font-semibold text-foreground">Upload documents</p>
+            {shown.map((kind) => (
+              <DocumentUpload
+                key={kind}
+                kind={kind}
+                required={required.includes(kind)}
+                file={files[kind]}
+                error={errors[`document_${kind}`]}
+                onFileChange={onFileChange}
+              />
+            ))}
+          </div>
+
           {/* Info box — navy-tinted to match the premium theme */}
           <div className="bg-navy/[0.04] border border-navy/10 rounded-xl p-4">
             <div className="flex items-start gap-3">
@@ -89,8 +164,8 @@ export default function DocumentDetails({
                 </p>
                 <p className="text-sm text-slate-500 mt-1 leading-relaxed">
                   PAN and Aadhaar are mandatory for loan processing as per RBI
-                  guidelines. Your information is securely stored and used only
-                  for verification purposes.
+                  guidelines. Your documents are sent securely to our loan team,
+                  who use them only to verify your application.
                 </p>
               </div>
             </div>
