@@ -454,6 +454,8 @@ describe('no route lets anyone download a stored file', () => {
       'api/eligibility/route.ts',
       'api/integrations/crm/retry/route.ts',
       'api/integrations/crm/status/route.ts',
+      'api/internal/console/orgs/[id]/route.ts',
+      'api/internal/console/orgs/[id]/usage/route.ts',
       'api/otp/email/send/route.ts',
       'api/otp/email/verify/route.ts',
     ]);

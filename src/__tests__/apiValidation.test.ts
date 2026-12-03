@@ -16,6 +16,14 @@
 // ── Module mocks (hoisted before imports) ────────────────────────────────────
 
 jest.mock('@/lib/mongodb', () => ({ __esModule: true, default: jest.fn().mockResolvedValue(undefined) }));
+// Multi-org (P5): the org lookup reads the Org collection; with the DB mocked, no org is stored and the built-in Correm is used.
+jest.mock('@/models/Org', () => ({
+  __esModule: true,
+  default: {
+    findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null) })),
+    findById: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null) })),
+  },
+}));
 
 jest.mock('@/models/Application', () => ({
   __esModule: true,
