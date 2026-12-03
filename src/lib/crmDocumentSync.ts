@@ -54,7 +54,7 @@ const isDue = (d: LeanDoc, now: Date, force: boolean) =>
   d.crmSyncStatus !== 'sent' &&
   (force || (d.crmRetryable !== false && (d.crmSyncAttempts || 0) < MAX_CRM_ATTEMPTS && (!d.crmNextAttemptAt || d.crmNextAttemptAt <= now)));
 
-async function syncOneDocument(appId: string, doc: LeanDoc, { now = new Date(), fetchImpl }: Options): Promise<DocumentSyncOutcome> {
+async function syncOneDocument(appId: string, orgUid: string, doc: LeanDoc, { now = new Date(), fetchImpl }: Options): Promise<DocumentSyncOutcome> {
   const config = getCrmConfig()!;
   // Lease this one document.
   const claimed = await Application.updateOne(
@@ -97,7 +97,7 @@ async function syncOneDocument(appId: string, doc: LeanDoc, { now = new Date(), 
   if (!bytes) return fail(false, 'The file is no longer stored in LOS');
 
   const result = await pushDocumentToCrm(
-    { externalId: appId, kind: doc.kind, clientDocumentId: doc.clientDocumentId, filename: doc.filename, contentType: doc.contentType, bytes },
+    { externalId: appId, orgUid, kind: doc.kind, clientDocumentId: doc.clientDocumentId, filename: doc.filename, contentType: doc.contentType, bytes },
     config,
     fetchImpl ? { fetchImpl } : {}
   );
@@ -130,7 +130,7 @@ async function syncApplicationDocumentsUnsafe(id: string, options: Options = {})
   if (!mongoose.isValidObjectId(id)) return { outcome: 'skipped', reason: 'not-found', documents: [] };
 
   await dbConnect();
-  const app = await Application.findById(id).select('crmSyncStatus documents').lean<{ crmSyncStatus?: string; documents?: LeanDoc[] }>();
+  const app = await Application.findById(id).select('orgUid crmSyncStatus documents').lean<{ orgUid?: string; crmSyncStatus?: string; documents?: LeanDoc[] }>();
   if (!app) return { outcome: 'skipped', reason: 'not-found', documents: [] };
   if (!app.documents?.length) return { outcome: 'skipped', reason: 'no-documents', documents: [] };
   if (app.crmSyncStatus !== 'sent') return { outcome: 'skipped', reason: 'lead-not-sent', documents: [] };
@@ -142,7 +142,7 @@ async function syncApplicationDocumentsUnsafe(id: string, options: Options = {})
       results.push({ kind: doc.kind, outcome: 'skipped', reason: 'not-due' });
       continue;
     }
-    results.push(await syncOneDocument(id, doc, options));
+    results.push(await syncOneDocument(id, String(app.orgUid || ''), doc, options));
   }
   return { outcome: 'done', documents: results };
 }

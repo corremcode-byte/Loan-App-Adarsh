@@ -10,7 +10,6 @@ import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import Application from '@/models/Application';
 import { mapApplicationToCrmIntake, pushToCrm, getCrmConfig, type CrmPushResult, type LosApplicationForCrm, type FetchLike } from '@/lib/crmClient';
-import { CORREM_ORG_UID } from '@/lib/orgIds';
 import { checkDbGuard } from '@/lib/dbGuard';
 
 export const MAX_CRM_ATTEMPTS = 10;
@@ -25,7 +24,7 @@ export function crmBackoffMs(attempts: number): number {
 export type SyncOutcome =
   | { outcome: 'sent'; leadId: string; alreadyExisted: boolean }
   | { outcome: 'failed'; retryable: boolean; error: string; attempts: number }
-  | { outcome: 'skipped'; reason: 'already-sent' | 'in-progress' | 'not-found' | 'not-configured' | 'db-guard' | 'org-not-linked' };
+  | { outcome: 'skipped'; reason: 'already-sent' | 'in-progress' | 'not-found' | 'not-configured' | 'db-guard' };
 
 interface SyncOptions {
   /** Admin retry: also retries validation failures and ones past MAX_CRM_ATTEMPTS. */
@@ -49,13 +48,6 @@ async function syncApplicationUnsafe(id: string, { force = false, now = new Date
   if (!mongoose.isValidObjectId(id)) return { outcome: 'skipped', reason: 'not-found' };
 
   await dbConnect();
-
-  // Multi-org (P5): the CRM intake is Correm's until P6 gives each org its own
-  // signed link. Another org's application waits (pending, untouched) instead
-  // of landing in Correm's CRM. Old applications without an org are Correm's.
-  const owner = await Application.findById(id).select('orgUid').lean<{ orgUid?: string }>();
-  if (!owner) return { outcome: 'skipped', reason: 'not-found' };
-  if (owner.orgUid && owner.orgUid !== CORREM_ORG_UID) return { outcome: 'skipped', reason: 'org-not-linked' };
 
   // Claim a short lease: a second push of the same application (the cron and
   // the after() push, or two cron runs) waits for this one instead of racing it.
@@ -138,7 +130,6 @@ export async function retryDueApplications({ limit = 50, now = new Date(), fetch
   await dbConnect();
   const due = await Application.find({
     crmSyncStatus: { $in: ['pending', 'failed'] },
-    orgUid: { $in: [CORREM_ORG_UID, null] }, // P5: only Correm's until P6 (see syncApplicationUnsafe)
     crmRetryable: { $ne: false },
     crmSyncAttempts: { $lt: MAX_CRM_ATTEMPTS },
     $or: [{ crmNextAttemptAt: null }, { crmNextAttemptAt: { $lte: now } }],
