@@ -17,6 +17,7 @@ import { syncApplicationDocuments } from '@/lib/crmDocumentSync';
 import type { IApplication, IApplicationDocument } from '@/models/Application';
 import { isValidSubmissionKey, isDuplicateSubmissionKeyError } from '@/lib/submissionKey';
 import { normalizeEmail, verifyEmailToken } from '@/lib/otpCrypto';
+import { resolveApplyOrg, storageRefusal } from '@/lib/orgs';
 
 /** Per-kind problems with the uploaded files, keyed `document_<kind>` like the form's errors. */
 function checkUploadedDocuments(data: { loanType?: string; occupation?: string }, files: Partial<Record<DocumentKind, UploadedDocument>>) {
@@ -82,6 +83,12 @@ export async function POST(request: Request) {
     const body = parsed.data as any;
     const data = body && typeof body === 'object' && !Array.isArray(body) ? stripServerOwnedFields(body) : body;
 
+    // Multi-org (P5): the org of the apply link (orgSlug; none = the default org).
+    // Unknown: 404; disabled or LOS off: 403, before anything is checked or stored.
+    const applyOrg = await resolveApplyOrg(data && typeof data === 'object' ? data.orgSlug : undefined);
+    if (data && typeof data === 'object') delete data.orgSlug;
+    if (!applyOrg.ok) return NextResponse.json({ error: applyOrg.error, code: applyOrg.code }, { status: applyOrg.status });
+
     // The applicant must have verified their email (POST /api/otp/email/verify):
     // its signed token, for this same email. Checked before anything else, the
     // already-submitted answer included. The token itself is never stored.
@@ -99,6 +106,14 @@ export async function POST(request: Request) {
         { status: 401 }
       );
     }
+    // The email was verified on this org's link, not another org's.
+    if (emailCheck.orgUid !== applyOrg.org.orgUid) {
+      return NextResponse.json(
+        { error: 'Please verify your email address to submit the application.', code: 'EMAIL_NOT_VERIFIED', reason: 'other-org' },
+        { status: 401 }
+      );
+    }
+    data.orgUid = applyOrg.org.orgUid;
     data.isEmailVerified = true;
     data.emailVerifiedAt = emailCheck.verifiedAt;
 
@@ -239,6 +254,11 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    // P8: the org's storage limit (all apps together). Its documents are required, so a full org takes no application.
+    const incoming = (Object.values(files) as UploadedDocument[]).reduce((n, f) => n + (f?.bytes?.length ?? 0), 0);
+    const full = storageRefusal(applyOrg.org, incoming);
+    if (full) return NextResponse.json({ error: full, code: 'storage_quota_exceeded' }, { status: 413 });
 
     // Files first (GridFS), under the application's id, then the application
     // with one entry per file. If anything fails, the files are removed again:

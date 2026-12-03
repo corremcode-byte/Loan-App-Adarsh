@@ -33,6 +33,7 @@ const app = (overrides: Partial<LosApplicationForCrm> = {}): LosApplicationForCr
   expectedEMI: 16500,
   eligibilityScore: 72,
   eligibilityStatus: 'likely_approved',
+  orgUid: '0578570A-D049-4F4A-99B4-D1B3DEA67E20',
   ...overrides,
 });
 
@@ -40,6 +41,7 @@ describe('mapApplicationToCrmIntake: the exact CRM intake contract', () => {
   it('produces exactly the documented fields and values', () => {
     expect(mapApplicationToCrmIntake(app())).toEqual({
       externalId: '6650f1a2b3c4d5e6f7a8b9c0',
+      orgUid: '0578570a-d049-4f4a-99b4-d1b3dea67e20', // P6: the org, lowercase
       contactName: 'Asha K Rao',
       phone: '9123456780',
       email: 'asha.rao@example.com',

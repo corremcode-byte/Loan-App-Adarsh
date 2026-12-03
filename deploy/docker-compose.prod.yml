@@ -1,0 +1,64 @@
+# Production stack of LOS (correm-los) on liveserver04: the app and its MongoDB, built on the server from this
+# repository (a git checkout of the release commit; no image registry), the same pattern as correm-esign.
+#
+#   1. Once: copy deploy/prod/los.env.example -> deploy/prod/los.env and mongo.env.example -> mongo.env, fill them
+#      in on the server, chmod 600. They are gitignored; CI never writes them; never copy local values.
+#   2. Once: mkdir -p /var/data/correm-los/mongo /var/backups/correm-los (root:root, 700).
+#   3. docker compose -f deploy/docker-compose.prod.yml up -d --build --wait   (correm-deploy runs this)
+#
+# Ports: only the app is published, and only on 127.0.0.1 (Docker bypasses ufw). The host's Nginx serves
+# https://<los domain> and proxies everything to it. MongoDB is never published: it is reachable only on this
+# stack's own network as `mongo`. LOS_HOST_PORT (default 7170) overrides the host port; check it is free with
+# `ss -ltn` before the first start (liveserver04 on 2026-12-03: correm-esign 7145/7146, BugTracker 7150, Sprints 7160,
+# Console 7175; 7170-7199 were free).
+#
+# Data: MongoDB in a host folder (bind mount), not a Docker volume, so it survives `compose down` and image
+# prunes: ${CORREM_DATA_DIR:-/var/data/correm-los}/mongo. Applicant documents live in MongoDB too (GridFS), so
+# that one folder is all of LOS's data. Backups: deploy/backup.sh (mongodump), before every deploy.
+#
+# Never run `docker compose down -v` here.
+name: correm-los
+
+x-health: &health
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 20s
+
+services:
+  los-mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    # MONGO_INITDB_ROOT_USERNAME / MONGO_INITDB_ROOT_PASSWORD: used only on the first start (empty data folder).
+    env_file: [prod/mongo.env]
+    volumes:
+      - ${CORREM_DATA_DIR:-/var/data/correm-los}/mongo:/data/db
+    networks:
+      internal: { aliases: ["mongo"] }
+    logging: { driver: local, options: { max-size: "5m", max-file: "2" } }
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      <<: *health
+
+  los-app:
+    build: { context: .., dockerfile: Dockerfile }
+    image: correm-los-app
+    restart: unless-stopped
+    init: true
+    # MONGODB_URI points at mongodb://<user>:<password>@mongo:27017/loan-app?authSource=admin
+    env_file: [prod/los.env]
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    ports: ["127.0.0.1:${LOS_HOST_PORT:-7170}:3000"]
+    depends_on:
+      los-mongo: { condition: service_healthy }
+    networks: { internal: {} }
+    logging: { driver: local, options: { max-size: "5m", max-file: "2" } }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health > /dev/null || exit 1"]
+      <<: *health
+
+networks:
+  internal: {}

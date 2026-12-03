@@ -11,6 +11,7 @@ import EmailOtp from '@/models/EmailOtp';
 import { hitRateLimit } from '@/lib/rateLimit';
 import { sendOtpEmail, usesConsoleMail, MailNotConfiguredError } from '@/lib/mailer';
 import { generateOtp, hashOtp, normalizeEmail, otpMatches, signEmailToken, OTP_LENGTH } from '@/lib/otpCrypto';
+import { CORREM_ORG_UID } from '@/lib/orgIds';
 import { isCrmEmail } from '@/lib/crmRules';
 import { LIMITS, MAX_ATTEMPTS, OTP_TTL_MS, RESEND_GAP_SECONDS } from '@/lib/emailOtpPolicy';
 
@@ -79,7 +80,9 @@ export async function sendEmailOtp(rawEmail: unknown, ip: string, now = Date.now
   return { ok: true, resendAfterSeconds: RESEND_GAP_SECONDS, expiresInSeconds: OTP_TTL_MS / 1000, deliveredToConsole: usesConsoleMail() };
 }
 
-export async function verifyEmailOtp(rawEmail: unknown, rawCode: unknown, ip: string, now = Date.now()): Promise<VerifyResult> {
+export async function verifyEmailOtp(
+  rawEmail: unknown, rawCode: unknown, ip: string, now = Date.now(), orgUid: string = CORREM_ORG_UID,
+): Promise<VerifyResult> {
   if (!validEmail(rawEmail)) return fail(400, 'INVALID_EMAIL', 'Enter a valid email address (e.g. name@example.com).');
   if (typeof rawCode !== 'string' || !new RegExp(`^\\d{${OTP_LENGTH}}$`).test(rawCode)) {
     return fail(400, 'INVALID_CODE', `Enter the ${OTP_LENGTH}-digit code from the email.`);
@@ -109,7 +112,7 @@ export async function verifyEmailOtp(rawEmail: unknown, rawCode: unknown, ip: st
     // Single use: only the request that removes it gets the token.
     const removed = await EmailOtp.deleteOne({ _id: otp._id, codeHash: otp.codeHash });
     if (removed.deletedCount !== 1) return fail(400, 'CODE_EXPIRED', 'This code has already been used. Please request a new code.');
-    return { ok: true, token: signEmailToken(email, now), email };
+    return { ok: true, token: signEmailToken(email, now, orgUid), email };
   }
 
   const remaining = MAX_ATTEMPTS - otp.attempts;

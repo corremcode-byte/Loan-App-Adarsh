@@ -1,0 +1,15 @@
+# Never in the image: env files (secrets), local builds, dependencies (installed in the image), git, tests.
+**/.env
+**/.env.*
+!**/.env.example
+deploy/prod/*.env
+**/*.bak
+node_modules
+.next
+out
+build
+coverage
+*.tsbuildinfo
+.git
+src/__tests__
+*.log

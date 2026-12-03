@@ -21,6 +21,8 @@ export const CRM_TIMEOUT_MS = 10_000;
 /** What crmClient reads from an application (a lean Mongo document or the form data). */
 export interface LosApplicationForCrm {
   _id: unknown;
+  /** Multi-org (P6): the Console uuid of the org the application belongs to. The CRM files the lead in that org. */
+  orgUid?: string;
   phoneNumber: string;
   loanType: string;
   firstName: string;
@@ -76,6 +78,8 @@ export function mapApplicationToCrmIntake(app: LosApplicationForCrm): CrmIntakeP
 
   const payload: CrmIntakePayload = {
     externalId: String(app._id),
+    // P6: the org, part of the signed body. The CRM refuses an intake without it (422 ORG_REQUIRED).
+    orgUid: text(app.orgUid)?.toLowerCase(),
     contactName: name,
     phone: text(app.phoneNumber),
     email: text(app.email),
@@ -237,20 +241,22 @@ export function crmDocumentsUrl(intakeUrl: string, externalId: string): string {
   return `${intakeUrl.replace(/\/+$/, '')}/${encodeURIComponent(externalId)}/documents`;
 }
 
-/** What a documents upload signs: `${ts}.${externalId}.${kind}.${clientDocumentId}.${sha256 of the file}`. */
+/** What a documents upload signs: `${ts}.${externalId}.${kind}.${clientDocumentId}.${sha256 of the file}.${orgUid}` (P6: the org is signed too). */
 export function signDocument(
   secret: string,
   timestamp: string,
-  doc: { externalId: string; kind: string; clientDocumentId: string; sha256: string }
+  doc: { externalId: string; kind: string; clientDocumentId: string; sha256: string; orgUid: string }
 ): string {
   return crypto.createHmac('sha256', secret)
-    .update(`${timestamp}.${doc.externalId}.${doc.kind}.${doc.clientDocumentId}.${doc.sha256}`)
+    .update(`${timestamp}.${doc.externalId}.${doc.kind}.${doc.clientDocumentId}.${doc.sha256}.${doc.orgUid}`)
     .digest('hex');
 }
 
 export interface CrmDocumentUpload {
   /** The LOS application id: the externalId the lead was created with. */
   externalId: string;
+  /** P6: the application's org (sent and signed). */
+  orgUid: string;
   kind: string;
   clientDocumentId: string;
   filename: string;
@@ -286,6 +292,7 @@ export async function pushDocumentToCrm(
   const form = new FormData();
   form.append('kind', doc.kind);
   form.append('clientDocumentId', doc.clientDocumentId);
+  form.append('orgUid', doc.orgUid); // before the file, so the CRM has it when the file arrives
   form.append('file', new Blob([Buffer.from(doc.bytes)], { type: doc.contentType }), doc.filename);
 
   let res: Response;

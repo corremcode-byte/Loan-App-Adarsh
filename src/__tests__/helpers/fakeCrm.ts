@@ -84,13 +84,16 @@ export async function startFakeCrm(): Promise<FakeCrm> {
         }
         const kind = String(form.get('kind') || '');
         const clientDocumentId = String(form.get('clientDocumentId') || '');
+        const orgUid = String(form.get('orgUid') || ''); // P6: the org is sent and signed
         const file = form.get('file');
         if (!file || typeof file === 'string') return reply(400, { error: 'No file uploaded' });
         const bytes = Buffer.from(await (file as File).arrayBuffer());
         const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
-        const sigProblem = checkSignature(`${externalId}.${kind}.${clientDocumentId}.${sha256}`);
+        const sigProblem = checkSignature(`${externalId}.${kind}.${clientDocumentId}.${sha256}.${orgUid}`);
         if (sigProblem) return reply(401, { error: 'Invalid or missing request signature', reason: sigProblem });
-        if (!crm.leads.has(externalId)) return reply(404, { error: 'No lead for this externalId.' });
+        if (!orgUid) return reply(422, { error: 'orgUid is required', code: 'ORG_REQUIRED' });
+        // The CRM looks the lead up in the signed org only: another org's lead does not exist there.
+        if (!crm.leads.has(externalId) || crm.leads.get(externalId)!.body.orgUid !== orgUid) return reply(404, { error: 'No lead for this externalId.' });
         if (crm.documentsMode === 'reject') return reply(400, { error: 'The file is not a real PDF, JPG or PNG (its content does not match any of them).' });
         const list = crm.documents.get(externalId) || [];
         const existing = list.find((d) => d.clientDocumentId === clientDocumentId);
@@ -116,6 +119,7 @@ export async function startFakeCrm(): Promise<FakeCrm> {
           errors: { 'address.pincode': ['The pincode field must be a valid 6-digit pincode.'], gender: ['The gender field must be one of: male, female, other.'] },
         });
       }
+      if (!body.orgUid) return reply(422, { error: 'orgUid is required', code: 'ORG_REQUIRED' }); // P6, as the CRM
       if (!body.externalId) return reply(400, { error: 'externalId is required: send the LOS application id, so a retry never creates a second lead.' });
       const existing = crm.leads.get(String(body.externalId));
       if (existing) return reply(200, { lead: { id: existing.id }, autoRejected: false, alreadyExisted: true });

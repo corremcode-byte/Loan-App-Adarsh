@@ -40,7 +40,7 @@ describe('verified-email token', () => {
   it('round-trips, normalising the email', () => {
     const now = Date.now();
     const r = verifyEmailToken(signEmailToken(' Asha@Example.COM ', now), now + 1000);
-    expect(r).toEqual({ ok: true, email: 'asha@example.com', verifiedAt: new Date(now) });
+    expect(r).toEqual({ ok: true, email: 'asha@example.com', orgUid: '0578570a-d049-4f4a-99b4-d1b3dea67e20', verifiedAt: new Date(now) });
   });
 
   it('expires after the TTL', () => {

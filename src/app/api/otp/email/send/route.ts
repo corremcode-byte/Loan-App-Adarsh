@@ -4,10 +4,14 @@ import { sendEmailOtp } from '@/lib/emailOtp';
 import { otpFailureResponse } from '@/lib/otpResponse';
 import { clientIp } from '@/lib/clientIp';
 import { OtpKeyMissingError } from '@/lib/otpCrypto';
+import { resolveApplyOrg } from '@/lib/orgs';
 
-/** POST /api/otp/email/send { email } -- emails a 6-digit code (lib/emailOtp.ts). */
+/**
+ * POST /api/otp/email/send { email, orgSlug? } -- emails a 6-digit code (lib/emailOtp.ts).
+ * Only for an org that takes applications (orgSlug from /<slug>/apply; none = the default org).
+ */
 export async function POST(request: Request) {
-  let body: { email?: unknown };
+  let body: { email?: unknown; orgSlug?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -15,6 +19,8 @@ export async function POST(request: Request) {
   }
   try {
     await dbConnect();
+    const applyOrg = await resolveApplyOrg(body?.orgSlug);
+    if (!applyOrg.ok) return NextResponse.json({ error: applyOrg.error, code: applyOrg.code }, { status: applyOrg.status });
     const r = await sendEmailOtp(body?.email, clientIp(request));
     if (!r.ok) return otpFailureResponse(r);
     return NextResponse.json({
