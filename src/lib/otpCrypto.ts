@@ -9,6 +9,7 @@
  * dev); in production it is required.
  */
 import crypto from 'crypto';
+import { CORREM_ORG_UID } from '@/lib/orgIds';
 
 export const OTP_LENGTH = 6;
 /** How long a verified-email token is accepted by POST /api/applications. */
@@ -58,20 +59,24 @@ export function otpMatches(email: string, code: string, storedHash: string): boo
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-interface TokenPayload { v: 1; purpose: string; email: string; iat: number; exp: number }
+// org: the org (uuid) whose apply link the email was verified on (multi-org P5).
+interface TokenPayload { v: 1; purpose: string; email: string; org: string; iat: number; exp: number }
 
 const b64url = (buf: Buffer) => buf.toString('base64url');
 const tokenSignature = (body: string) => b64url(crypto.createHmac('sha256', subkey('los:email-token:v1')).update(body).digest());
 
-/** A token saying `email` was verified now. Format: base64url(JSON).base64url(HMAC). */
-export function signEmailToken(email: string, now = Date.now()): string {
-  const payload: TokenPayload = { v: 1, purpose: TOKEN_PURPOSE, email: normalizeEmail(email), iat: now, exp: now + EMAIL_TOKEN_TTL_MS };
+/**
+ * A token saying `email` was verified now, on the apply link of org `orgUid`.
+ * Format: base64url(JSON).base64url(HMAC).
+ */
+export function signEmailToken(email: string, now = Date.now(), orgUid: string = CORREM_ORG_UID): string {
+  const payload: TokenPayload = { v: 1, purpose: TOKEN_PURPOSE, email: normalizeEmail(email), org: orgUid, iat: now, exp: now + EMAIL_TOKEN_TTL_MS };
   const body = b64url(Buffer.from(JSON.stringify(payload), 'utf8'));
   return `${body}.${tokenSignature(body)}`;
 }
 
 export type EmailTokenCheck =
-  | { ok: true; email: string; verifiedAt: Date }
+  | { ok: true; email: string; orgUid: string; verifiedAt: Date }
   | { ok: false; reason: 'missing' | 'malformed' | 'bad-signature' | 'expired' };
 
 /** Checks a token's signature, purpose and expiry. */
@@ -89,9 +94,9 @@ export function verifyEmailToken(token: unknown, now = Date.now()): EmailTokenCh
   } catch {
     return { ok: false, reason: 'malformed' };
   }
-  if (payload?.v !== 1 || payload.purpose !== TOKEN_PURPOSE || typeof payload.email !== 'string' || typeof payload.exp !== 'number' || typeof payload.iat !== 'number') {
+  if (payload?.v !== 1 || payload.purpose !== TOKEN_PURPOSE || typeof payload.email !== 'string' || typeof payload.org !== 'string' || typeof payload.exp !== 'number' || typeof payload.iat !== 'number') {
     return { ok: false, reason: 'malformed' };
   }
   if (now >= payload.exp) return { ok: false, reason: 'expired' };
-  return { ok: true, email: payload.email, verifiedAt: new Date(payload.iat) };
+  return { ok: true, email: payload.email, orgUid: payload.org, verifiedAt: new Date(payload.iat) };
 }

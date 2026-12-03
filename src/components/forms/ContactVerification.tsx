@@ -12,6 +12,8 @@ import { CRM_EMAIL_RE } from '@/lib/crmRules';
  * On success the parent gets the signed token POST /api/applications requires.
  */
 interface ContactVerificationProps {
+  /** The org of the apply link (multi-org P5); absent = the default org. */
+  orgSlug?: string;
   email: string;
   phoneNumber: string;
   onEmailChange: (email: string) => void;
@@ -24,7 +26,7 @@ interface ContactVerificationProps {
 const PHONE_RE = /^[6-9]\d{9}$/;
 
 export default function ContactVerification({
-  email, phoneNumber, onEmailChange, onPhoneChange, onVerified, notice,
+  email, phoneNumber, onEmailChange, onPhoneChange, onVerified, notice, orgSlug,
 }: ContactVerificationProps) {
   const [step, setStep] = useState<'details' | 'otp'>('details');
   const [otp, setOtp] = useState('');
@@ -53,7 +55,7 @@ export default function ContactVerification({
       const response = await fetch('/api/otp/email/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify({ email: email.trim(), ...(orgSlug ? { orgSlug } : {}) }),
       });
       const data = await response.json().catch(() => ({}));
       if (typeof data.retryAfterSeconds === 'number') setResendIn(data.retryAfterSeconds);
@@ -85,7 +87,7 @@ export default function ContactVerification({
       const response = await fetch('/api/otp/email/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), otp }),
+        body: JSON.stringify({ email: email.trim(), otp, ...(orgSlug ? { orgSlug } : {}) }),
       });
       const data = await response.json().catch(() => ({}));
       if (response.ok && data.token) {
