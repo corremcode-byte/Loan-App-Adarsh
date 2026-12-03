@@ -44,7 +44,6 @@ const makeDue = () => Application.updateMany({}, { $set: { crmNextAttemptAt: new
 
 const form = (overrides: Record<string, unknown> = {}) => ({
   phoneNumber: `9${String(crypto.randomInt(0, 1e9)).padStart(9, '0')}`,
-  isPhoneVerified: true,
   loanType: 'secured',
   firstName: 'Asha', middleName: '', lastName: 'Rao',
   gender: 'female', dateOfBirth: '1990-04-15', maritalStatus: 'married', email: 'asha.rao@example.com',

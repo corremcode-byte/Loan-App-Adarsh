@@ -16,6 +16,7 @@ import { saveDocument, deleteDocument } from '@/lib/documentStore';
 import { syncApplicationDocuments } from '@/lib/crmDocumentSync';
 import type { IApplication, IApplicationDocument } from '@/models/Application';
 import { isValidSubmissionKey, isDuplicateSubmissionKeyError } from '@/lib/submissionKey';
+import { normalizeEmail, verifyEmailToken } from '@/lib/otpCrypto';
 
 /** Per-kind problems with the uploaded files, keyed `document_<kind>` like the form's errors. */
 function checkUploadedDocuments(data: { loanType?: string; occupation?: string }, files: Partial<Record<DocumentKind, UploadedDocument>>) {
@@ -80,6 +81,26 @@ export async function POST(request: Request) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as request.json() gave before: validated field by field below
     const body = parsed.data as any;
     const data = body && typeof body === 'object' && !Array.isArray(body) ? stripServerOwnedFields(body) : body;
+
+    // The applicant must have verified their email (POST /api/otp/email/verify):
+    // its signed token, for this same email. Checked before anything else, the
+    // already-submitted answer included. The token itself is never stored.
+    const emailCheck = verifyEmailToken(data?.emailVerificationToken);
+    if (data && typeof data === 'object') delete data.emailVerificationToken;
+    if (!emailCheck.ok) {
+      return NextResponse.json(
+        { error: 'Please verify your email address to submit the application.', code: 'EMAIL_NOT_VERIFIED', reason: emailCheck.reason },
+        { status: 401 }
+      );
+    }
+    if (typeof data.email !== 'string' || normalizeEmail(data.email) !== emailCheck.email) {
+      return NextResponse.json(
+        { error: 'The email address does not match the one you verified. Please verify this email address.', code: 'EMAIL_NOT_VERIFIED', reason: 'email-mismatch' },
+        { status: 401 }
+      );
+    }
+    data.isEmailVerified = true;
+    data.emailVerifiedAt = emailCheck.verifiedAt;
 
     // The same form sent again (lib/submissionKey.ts): the application already
     // stored is the answer. Checked first, so nothing is stored or pushed again.

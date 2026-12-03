@@ -45,7 +45,6 @@ const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
 
 const form = (overrides: Record<string, unknown> = {}) => ({
   phoneNumber: `9${String(crypto.randomInt(0, 1e9)).padStart(9, '0')}`,
-  isPhoneVerified: true,
   loanType: 'unsecured',
   firstName: 'Asha', middleName: '', lastName: 'Rao',
   gender: 'female', dateOfBirth: '1990-04-15', maritalStatus: 'married', email: 'asha.rao@example.com',
@@ -455,8 +454,8 @@ describe('no route lets anyone download a stored file', () => {
       'api/eligibility/route.ts',
       'api/integrations/crm/retry/route.ts',
       'api/integrations/crm/status/route.ts',
-      'api/otp/send/route.ts',
-      'api/otp/verify/route.ts',
+      'api/otp/email/send/route.ts',
+      'api/otp/email/verify/route.ts',
     ]);
   });
 

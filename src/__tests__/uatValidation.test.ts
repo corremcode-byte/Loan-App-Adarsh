@@ -50,13 +50,15 @@ import { applicationRequest } from './helpers/documents';
 import { POST as postEligibility } from '../app/api/eligibility/route';
 import { ApplicationFormData } from '../types';
 
+import { withEmailToken } from './helpers/emailToken';
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function makeRequest(body: unknown): Request {
   return new Request('http://localhost/api/test', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify(withEmailToken(body)),
   });
 }
 
@@ -89,7 +91,6 @@ function minValidPayload(): Record<string, unknown> {
     address: { street: '1 MG Road', city: 'Mumbai', state: 'maharashtra', pincode: '400001' },
     panNumber: 'ABCDE1234F',
     aadhaarNumber: '123456789012',
-    isPhoneVerified: true,
     phoneNumber: '9999999999',
     loanPurpose: 'home-renovation',
     interestRate: 12,
@@ -101,7 +102,6 @@ function minValidPayload(): Record<string, unknown> {
 function baseForm(overrides: Partial<ApplicationFormData> = {}): ApplicationFormData {
   return {
     phoneNumber: '9999999999',
-    isPhoneVerified: true,
     loanType: 'unsecured',
     firstName: 'Test',
     middleName: '',
