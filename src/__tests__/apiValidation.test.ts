@@ -59,13 +59,15 @@ import { POST as postEligibility } from '../app/api/eligibility/route';
 import { validateFormStep } from '../lib/formValidation';
 import { ApplicationFormData } from '../types';
 
+import { withEmailToken } from './helpers/emailToken';
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function makeRequest(body: unknown): Request {
   return new Request('http://localhost/api/test', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify(withEmailToken(body)),
   });
 }
 

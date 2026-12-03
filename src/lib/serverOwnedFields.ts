@@ -9,6 +9,8 @@ export const SERVER_OWNED_FIELDS = [
   '_id', 'id', '__v', 'createdAt', 'updatedAt', 'status', 'adminNotes', 'eligibilityScore', 'eligibilityStatus',
   'crmLeadId', 'crmSyncStatus', 'crmSyncAttempts', 'crmLastError', 'crmSyncedAt', 'crmRetryable',
   'crmValidationErrors', 'crmNextAttemptAt', 'crmSyncLockedUntil', 'documents',
+  // Verification is proven by the emailVerificationToken, never claimed by the client.
+  'isPhoneVerified', 'isEmailVerified', 'emailVerifiedAt',
 ] as const;
 
 /** A copy of the body without the server-owned fields. */

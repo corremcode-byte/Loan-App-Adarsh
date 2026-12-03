@@ -54,7 +54,11 @@ export interface IAddress {
 
 export interface IApplication extends Document {
   phoneNumber: string;
+  /** No longer set: the mobile OTP was removed (only old applications have it). */
   isPhoneVerified: boolean;
+  /** Set only by the server, from a valid verified-email token (lib/otpCrypto.ts). */
+  isEmailVerified: boolean;
+  emailVerifiedAt?: Date;
   loanType: 'secured' | 'unsecured';
 
   // Personal Details
@@ -185,6 +189,8 @@ const ApplicationSchema = new Schema<IApplication>(
   {
     phoneNumber: { type: String, required: true },
     isPhoneVerified: { type: Boolean, default: false },
+    isEmailVerified: { type: Boolean, default: false },
+    emailVerifiedAt: { type: Date },
     loanType: {
       type: String,
       enum: ['secured', 'unsecured'],

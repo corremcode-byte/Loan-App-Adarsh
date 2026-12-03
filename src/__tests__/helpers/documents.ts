@@ -3,6 +3,7 @@
  * the multipart POST /api/applications request the form sends.
  */
 import crypto from 'crypto';
+import { withEmailToken } from './emailToken';
 
 export const samplePdf = (label = 'doc') => Buffer.from(`%PDF-1.4\n% LOS test ${label} ${crypto.randomBytes(4).toString('hex')}\n%%EOF\n`);
 export const samplePng = () => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), crypto.randomBytes(48)]);
@@ -23,11 +24,11 @@ export const requiredFiles = (): Record<string, TestFile> => ({
 export function applicationRequest(body: unknown, files: Record<string, TestFile | undefined> | null = requiredFiles()): Request {
   if (files === null) {
     return new Request('http://localhost/api/applications', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(withEmailToken(body)),
     });
   }
   const form = new FormData();
-  form.append('application', JSON.stringify(body));
+  form.append('application', JSON.stringify(withEmailToken(body)));
   for (const [kind, f] of Object.entries(files)) {
     if (f) form.append(`document.${kind}`, new Blob([new Uint8Array(f.bytes)], { type: f.type }), f.name);
   }
