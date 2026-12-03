@@ -56,6 +56,8 @@ export function checkConsoleSignature(request: Request, body: string, now = Date
 export interface ConsoleOrg {
   slug: string; name: string; status: 'active' | 'disabled';
   apps: { los: boolean; crm: boolean; lms: boolean }; limits: { filesBytes?: number; dbBytes?: number };
+  /** P8 (optional: older Consoles do not send it). */
+  storage: { blocked: boolean; filesUsedBytes?: number; filesLimitBytes?: number };
 }
 
 export function parseConsoleOrg(body: unknown): { ok: true; org: ConsoleOrg } | { ok: false; message: string } {
@@ -72,12 +74,19 @@ export function parseConsoleOrg(body: unknown): { ok: true; org: ConsoleOrg } | 
     const v = limits[k];
     if (typeof v === 'number' && Number.isSafeInteger(v) && v > 0) cleanLimits[k] = v;
   }
+  const st = (b.storage && typeof b.storage === 'object' ? b.storage : {}) as Record<string, unknown>;
+  const storage: ConsoleOrg['storage'] = { blocked: st.blocked === true };
+  for (const k of ['filesUsedBytes', 'filesLimitBytes'] as const) {
+    const v = st[k];
+    if (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0) storage[k] = v;
+  }
   return {
     ok: true,
     org: {
       slug: b.slug, name, status: b.status,
       apps: { los: apps.los, crm: apps.crm === true, lms: apps.lms === true },
       limits: cleanLimits,
+      storage,
     },
   };
 }
@@ -94,16 +103,16 @@ export async function upsertConsoleOrg(orgUid: string, org: ConsoleOrg): Promise
   const before = await Org.findById(orgUid).select('_id').lean();
   await Org.updateOne(
     { _id: orgUid },
-    { $set: { slug: org.slug, name: org.name, status: org.status, apps: org.apps, limits: org.limits } },
+    { $set: { slug: org.slug, name: org.name, status: org.status, apps: org.apps, limits: org.limits, storage: org.storage } },
     { upsert: true, runValidators: true },
   );
   return { ok: true, outcome: before ? 'updated' : 'created', los: org.status === 'active' && org.apps.los ? 'on' : 'off' };
 }
 
-/** The org's applications, and the bytes of their documents still stored in LOS. */
-export async function orgUsage(orgUid: string): Promise<{ applications: number; files_bytes: number }> {
+/** The org's applications, the bytes of their documents still stored in LOS, and (P8) the size of their records. */
+export async function orgUsage(orgUid: string): Promise<{ applications: number; files_bytes: number; db_bytes: number }> {
   await dbConnect();
-  const [applications, files] = await Promise.all([
+  const [applications, files, records] = await Promise.all([
     Application.countDocuments({ orgUid }),
     Application.aggregate<{ bytes: number }>([
       { $match: { orgUid } },
@@ -111,6 +120,10 @@ export async function orgUsage(orgUid: string): Promise<{ applications: number; 
       { $match: { 'documents.fileDeletedAt': null } },
       { $group: { _id: null, bytes: { $sum: '$documents.size' } } },
     ]),
+    Application.aggregate<{ bytes: number }>([
+      { $match: { orgUid } },
+      { $group: { _id: null, bytes: { $sum: { $bsonSize: '$$ROOT' } } } },
+    ]),
   ]);
-  return { applications, files_bytes: files[0]?.bytes ?? 0 };
+  return { applications, files_bytes: files[0]?.bytes ?? 0, db_bytes: records[0]?.bytes ?? 0 };
 }

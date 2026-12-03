@@ -17,7 +17,7 @@ import { syncApplicationDocuments } from '@/lib/crmDocumentSync';
 import type { IApplication, IApplicationDocument } from '@/models/Application';
 import { isValidSubmissionKey, isDuplicateSubmissionKeyError } from '@/lib/submissionKey';
 import { normalizeEmail, verifyEmailToken } from '@/lib/otpCrypto';
-import { resolveApplyOrg } from '@/lib/orgs';
+import { resolveApplyOrg, storageRefusal } from '@/lib/orgs';
 
 /** Per-kind problems with the uploaded files, keyed `document_<kind>` like the form's errors. */
 function checkUploadedDocuments(data: { loanType?: string; occupation?: string }, files: Partial<Record<DocumentKind, UploadedDocument>>) {
@@ -254,6 +254,11 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    // P8: the org's storage limit (all apps together). Its documents are required, so a full org takes no application.
+    const incoming = (Object.values(files) as UploadedDocument[]).reduce((n, f) => n + (f?.bytes?.length ?? 0), 0);
+    const full = storageRefusal(applyOrg.org, incoming);
+    if (full) return NextResponse.json({ error: full, code: 'storage_quota_exceeded' }, { status: 413 });
 
     // Files first (GridFS), under the application's id, then the application
     // with one entry per file. If anything fails, the files are removed again:

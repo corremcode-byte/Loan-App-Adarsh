@@ -217,9 +217,41 @@ describe('usage', () => {
     // Only files LOS still stores (P6: a document the CRM confirmed is deleted from LOS).
     const bytes = apps.flatMap((a: { documents: Array<{ size: number; fileDeletedAt?: Date | null }> }) => a.documents)
       .filter((d: { fileDeletedAt?: Date | null }) => !d.fileDeletedAt).reduce((n: number, d: { size: number }) => n + d.size, 0);
-    expect(r.body.usage).toEqual({ applications: apps.length, files_bytes: bytes });
+    expect(r.body.usage).toMatchObject({ applications: apps.length, files_bytes: bytes });
+    expect(r.body.usage.db_bytes).toBeGreaterThan(0); // P8: the size of the org's records
     expect(apps.length).toBe(3);
     expect(bytes).toBeGreaterThan(0);
     expect((await consoleCall(getUsage, 'GET', crypto.randomUUID(), undefined, { suffix: '/usage' })).status).toBe(404);
+  });
+});
+
+describe('P8: storage limit', () => {
+  afterAll(async () => { await consoleCall(putOrg, 'PUT', ORG, orgPayload()); });
+
+  it('blocked by the Console: the application (it carries documents) is refused with 413, nothing stored; unblocked: taken again', async () => {
+    expect((await consoleCall(putOrg, 'PUT', ORG, orgPayload({ storage: { blocked: true, state: 'blocked', filesUsedBytes: 100, filesLimitBytes: 100 } }))).status).toBe(200);
+    const f = form();
+    const token = await verifiedToken(f.email as string, SLUG);
+    const r = await submit({ ...f, orgSlug: SLUG, emailVerificationToken: token });
+    expect(r.status).toBe(413);
+    expect(r.body).toMatchObject({ code: 'storage_quota_exceeded' });
+    expect(r.body.error).toContain('cannot accept documents');
+    expect(await Application.countDocuments({ email: f.email })).toBe(0);
+
+    expect((await consoleCall(putOrg, 'PUT', ORG, orgPayload({ storage: { blocked: false, state: 'warning', filesUsedBytes: 90, filesLimitBytes: 10 * 1024 ** 2 } }))).status).toBe(200);
+    expect((await submit({ ...f, orgSlug: SLUG, emailVerificationToken: token })).status).toBe(200);
+  });
+
+  it('not blocked yet, but these files would go over the limit: 413', async () => {
+    expect((await consoleCall(putOrg, 'PUT', ORG, orgPayload({ storage: { blocked: false, state: 'warning', filesUsedBytes: 999_990, filesLimitBytes: 1_000_000 } }))).status).toBe(200);
+    const f = form();
+    const r = await submit({ ...f, orgSlug: SLUG, emailVerificationToken: await verifiedToken(f.email as string, SLUG) });
+    expect([r.status, r.body.code]).toEqual([413, 'storage_quota_exceeded']);
+  });
+
+  it('another org is not affected by this org block (Correm, /apply)', async () => {
+    expect((await consoleCall(putOrg, 'PUT', ORG, orgPayload({ storage: { blocked: true, filesUsedBytes: 1, filesLimitBytes: 1 } }))).status).toBe(200);
+    const f = form();
+    expect((await submit({ ...f, emailVerificationToken: await verifiedToken(f.email as string) })).status).toBe(200);
   });
 });

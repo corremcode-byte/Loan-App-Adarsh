@@ -13,6 +13,8 @@ export interface IOrg {
   status: 'active' | 'disabled';
   apps: { los: boolean; crm: boolean; lms: boolean };
   limits: { filesBytes?: number; dbBytes?: number };
+  /** P8: the org's files storage as the Console last worked it out (all apps together). blocked = no new uploads. */
+  storage?: { blocked: boolean; filesUsedBytes?: number; filesLimitBytes?: number };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -31,6 +33,11 @@ const OrgSchema = new Schema<IOrg>(
     limits: {
       filesBytes: { type: Number },
       dbBytes: { type: Number },
+    },
+    storage: {
+      blocked: { type: Boolean, default: false },
+      filesUsedBytes: { type: Number },
+      filesLimitBytes: { type: Number },
     },
   },
   { timestamps: true, collection: 'orgs' },

@@ -20,10 +20,14 @@ export { CORREM_ORG_UID };
 // The Console's slug rule (3-40 characters, a-z 0-9 and single hyphens).
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 
-export interface OrgInfo { orgUid: string; slug: string; name: string; status: 'active' | 'disabled'; apps: IOrg['apps'] }
+export interface OrgInfo {
+  orgUid: string; slug: string; name: string; status: 'active' | 'disabled'; apps: IOrg['apps'];
+  /** P8: the org's files storage (from the Console). */
+  storage: { blocked: boolean; filesUsedBytes?: number; filesLimitBytes?: number };
+}
 
 const BUILT_IN_CORREM: OrgInfo = {
-  orgUid: CORREM_ORG_UID, slug: 'correm', name: 'Correm', status: 'active', apps: { los: true, crm: true, lms: true },
+  orgUid: CORREM_ORG_UID, slug: 'correm', name: 'Correm', status: 'active', apps: { los: true, crm: true, lms: true }, storage: { blocked: false },
 };
 
 export const defaultOrgSlug = (): string => (process.env.DEFAULT_ORG_SLUG || 'correm').trim().toLowerCase();
@@ -33,6 +37,7 @@ export const isOrgSlug = (s: unknown): s is string => typeof s === 'string' && S
 const toInfo = (o: IOrg): OrgInfo => ({
   orgUid: o._id, slug: o.slug, name: o.name, status: o.status,
   apps: { los: !!o.apps?.los, crm: !!o.apps?.crm, lms: !!o.apps?.lms },
+  storage: { blocked: o.storage?.blocked === true, filesUsedBytes: o.storage?.filesUsedBytes, filesLimitBytes: o.storage?.filesLimitBytes },
 });
 
 /** The org with this slug, or null. */
@@ -52,6 +57,19 @@ export async function findOrgByUid(orgUid: string): Promise<OrgInfo | null> {
 }
 
 export const takesApplications = (org: OrgInfo): boolean => org.status === 'active' && org.apps.los;
+
+export const STORAGE_FULL_MESSAGE = (orgName: string) => `${orgName} cannot accept documents right now. Please try again later.`;
+
+/**
+ * P8: whether the org may store `incomingBytes` more: no while the Console has it blocked (its files are at the
+ * limit, all apps together), or when these files would take it over the limit. null = allowed.
+ */
+export function storageRefusal(org: OrgInfo, incomingBytes: number): string | null {
+  const { blocked, filesUsedBytes, filesLimitBytes } = org.storage;
+  if (blocked) return STORAGE_FULL_MESSAGE(org.name);
+  if (typeof filesUsedBytes === 'number' && typeof filesLimitBytes === 'number' && filesUsedBytes + incomingBytes > filesLimitBytes) return STORAGE_FULL_MESSAGE(org.name);
+  return null;
+}
 
 export type ApplyOrg =
   | { ok: true; org: OrgInfo }
