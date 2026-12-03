@@ -53,6 +53,8 @@ export interface IAddress {
 }
 
 export interface IApplication extends Document {
+  /** Multi-org (P5): the org whose apply link this came through (Console org uuid). Set by the server. */
+  orgUid: string;
   phoneNumber: string;
   /** No longer set: the mobile OTP was removed (only old applications have it). */
   isPhoneVerified: boolean;
@@ -187,6 +189,7 @@ const AddressSchema = new Schema<IAddress>({
 
 const ApplicationSchema = new Schema<IApplication>(
   {
+    orgUid: { type: String, required: true, index: true },
     phoneNumber: { type: String, required: true },
     isPhoneVerified: { type: Boolean, default: false },
     isEmailVerified: { type: Boolean, default: false },

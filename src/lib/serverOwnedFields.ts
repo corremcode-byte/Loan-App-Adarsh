@@ -11,6 +11,8 @@ export const SERVER_OWNED_FIELDS = [
   'crmValidationErrors', 'crmNextAttemptAt', 'crmSyncLockedUntil', 'documents',
   // Verification is proven by the emailVerificationToken, never claimed by the client.
   'isPhoneVerified', 'isEmailVerified', 'emailVerifiedAt',
+  // The org comes from the apply link (orgSlug), checked by the server (lib/orgs.ts).
+  'orgUid',
 ] as const;
 
 /** A copy of the body without the server-owned fields. */
