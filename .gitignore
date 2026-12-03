@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# production env files on the server (deploy/prod/*.env.example are the templates)
+deploy/prod/*.env
