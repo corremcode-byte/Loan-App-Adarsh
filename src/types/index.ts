@@ -21,7 +21,6 @@ export interface Address {
 
 export interface ApplicationFormData {
   phoneNumber: string;
-  isPhoneVerified: boolean;
   loanType: 'secured' | 'unsecured' | '';
 
   // Personal Details
@@ -101,7 +100,7 @@ export interface EMICalculation {
 }
 
 export type FormStep =
-  | 'phone'
+  | 'contact'
   | 'loan-type'
   | 'personal'
   | 'address'

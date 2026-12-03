@@ -91,7 +91,6 @@ function minValidPayload(): Record<string, unknown> {
     address: { street: '1 MG Road', city: 'Mumbai', state: 'maharashtra', pincode: '400001' },
     panNumber: 'ABCDE1234F',
     aadhaarNumber: '123456789012',
-    isPhoneVerified: true,
     phoneNumber: '9999999999',
     loanPurpose: 'home-renovation',
     interestRate: 12,
@@ -103,7 +102,6 @@ function minValidPayload(): Record<string, unknown> {
 function baseForm(overrides: Partial<ApplicationFormData> = {}): ApplicationFormData {
   return {
     phoneNumber: '9999999999',
-    isPhoneVerified: true,
     loanType: 'unsecured',
     firstName: 'Test',
     middleName: '',

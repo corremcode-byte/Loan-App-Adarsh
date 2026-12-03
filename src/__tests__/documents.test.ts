@@ -456,8 +456,6 @@ describe('no route lets anyone download a stored file', () => {
       'api/integrations/crm/status/route.ts',
       'api/otp/email/send/route.ts',
       'api/otp/email/verify/route.ts',
-      'api/otp/send/route.ts',
-      'api/otp/verify/route.ts',
     ]);
   });
 

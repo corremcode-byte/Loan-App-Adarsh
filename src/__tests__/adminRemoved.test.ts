@@ -53,7 +53,7 @@ describe('the LOS admin panel is gone', () => {
   it('what stays: the apply wizard, thank-you page, POST applications, eligibility, OTP, the CRM push and its ops routes', () => {
     for (const p of [
       'src/app/apply/page.tsx', 'src/app/thank-you/page.tsx', 'src/app/api/applications/route.ts',
-      'src/app/api/eligibility/route.ts', 'src/app/api/otp/send/route.ts', 'src/app/api/otp/verify/route.ts',
+      'src/app/api/eligibility/route.ts', 'src/app/api/otp/email/send/route.ts', 'src/app/api/otp/email/verify/route.ts',
       'src/lib/crmClient.ts', 'src/lib/crmSync.ts', 'src/app/api/integrations/crm/retry/route.ts',
       'src/app/api/integrations/crm/status/route.ts', 'src/app/api/applications/[id]/crm-sync/route.ts',
     ]) expect(exists(p)).toBe(true);

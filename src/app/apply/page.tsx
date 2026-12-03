@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import SiteHeader from '@/components/layout/SiteHeader';
-import PhoneVerification from '@/components/forms/PhoneVerification';
+import ContactVerification from '@/components/forms/ContactVerification';
 import LoanTypeSelector from '@/components/forms/LoanTypeSelector';
 import PersonalDetails from '@/components/forms/PersonalDetails';
 import AddressDetails from '@/components/forms/AddressDetails';
@@ -25,7 +25,6 @@ import { isValidSubmissionKey, newSubmissionKey } from '@/lib/submissionKey';
 
 const initialFormData: ApplicationFormData = {
   phoneNumber: '',
-  isPhoneVerified: false,
   loanType: 'unsecured',
   firstName: '',
   middleName: '',
@@ -58,7 +57,7 @@ const initialFormData: ApplicationFormData = {
 };
 
 const steps: { key: FormStep; label: string }[] = [
-  { key: 'phone', label: 'Phone' },
+  { key: 'contact', label: 'Contact' },
   { key: 'loan-type', label: 'Type' },
   { key: 'personal', label: 'Personal' },
   { key: 'address', label: 'Address' },
@@ -70,7 +69,7 @@ const steps: { key: FormStep; label: string }[] = [
 ];
 
 // ── Draft persistence — Bug #27 ──────────────────────────────────────────────
-// Not persisted: isPhoneVerified (auth state), panNumber/aadhaarNumber
+// Not persisted: the verified-email token (page state only), panNumber/aadhaarNumber
 // (government identity documents), expectedEMI (derived/calculated).
 
 const DRAFT_STORAGE_KEY = 'loanease_apply_draft';
@@ -265,7 +264,14 @@ function clearDraft(): void {
 
 export default function ApplyPage() {
   const router = useRouter();
-  const [currentStep, setCurrentStep] = useState<FormStep>('phone');
+  const [currentStep, setCurrentStep] = useState<FormStep>('contact');
+  // The signed token from POST /api/otp/email/verify, for verifiedEmail. In
+  // memory only: after a reload the email is verified again.
+  const [emailToken, setEmailToken] = useState('');
+  const [verifiedEmail, setVerifiedEmail] = useState('');
+  const [contactNotice, setContactNotice] = useState('');
+  // Where to go after verifying when the applicant was sent back from the submit.
+  const [returnStep, setReturnStep] = useState<FormStep | null>(null);
   const [formData, setFormData] = useState<ApplicationFormData>(initialFormData);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -334,7 +340,6 @@ export default function ApplyPage() {
       ...initialFormData,
       ...draft,
       // Excluded fields: always enforce defaults regardless of storage content
-      isPhoneVerified: false,
       panNumber: initialFormData.panNumber,
       aadhaarNumber: initialFormData.aadhaarNumber,
       expectedEMI: initialFormData.expectedEMI,
@@ -481,6 +486,7 @@ export default function ApplyPage() {
         ...formData,
         aadhaarNumber: formData.aadhaarNumber.replace(/\s/g, ''),
         submissionKey: submissionKeyRef.current,
+        emailVerificationToken: emailToken,
         // The GSTIN lives in page state (FinancialDetails), so it was never submitted.
         ...(formData.occupation === 'business' && gstinNumber.trim()
           ? { gstinNumber: gstinNumber.trim().toUpperCase() }
@@ -495,6 +501,13 @@ export default function ApplyPage() {
         submittedRef.current = true;
         clearDraft();
         router.push('/thank-you');
+      } else if (response.status === 401 && data.code === 'EMAIL_NOT_VERIFIED') {
+        // Token expired (or the page was reloaded): verify the email again; the form data stays.
+        setEmailToken('');
+        setVerifiedEmail('');
+        setContactNotice('Please verify your email again to submit. Your answers are kept.');
+        setReturnStep('review');
+        setCurrentStep('contact');
       } else if (data.errors && Object.keys(data.errors).some((k) => k.startsWith('document_'))) {
         // A document problem the server found: back to the Documents step, with the messages.
         setErrors(data.errors);
@@ -519,14 +532,26 @@ export default function ApplyPage() {
 
   const renderStepContent = () => {
     switch (currentStep) {
-      case 'phone':
+      case 'contact':
         return (
-          <PhoneVerification
+          <ContactVerification
+            email={formData.email}
             phoneNumber={formData.phoneNumber}
+            notice={contactNotice}
+            onEmailChange={(email) => {
+              updateFormData('email', email);
+              // A different email needs its own code.
+              if (email.trim().toLowerCase() !== verifiedEmail) setEmailToken('');
+            }}
             onPhoneChange={(phone) => updateFormData('phoneNumber', phone)}
-            onVerified={() => {
-              updateFormData('isPhoneVerified', true);
-              setCurrentStep('loan-type');
+            onVerified={(token, email) => {
+              setEmailToken(token);
+              setVerifiedEmail(email);
+              updateFormData('email', email);
+              setContactNotice('');
+              // Back to the review after a re-verification before submit, else on to the next step.
+              setCurrentStep(returnStep ?? 'loan-type');
+              setReturnStep(null);
             }}
           />
         );
@@ -558,6 +583,7 @@ export default function ApplyPage() {
               maritalStatus: formData.maritalStatus as 'single' | 'married' | 'divorced' | 'widowed' | '',
               email: formData.email,
             }}
+            emailVerified={!!emailToken && formData.email === verifiedEmail}
             onChange={updateFormData}
             errors={errors}
           />
@@ -904,7 +930,7 @@ export default function ApplyPage() {
 
       <main className="max-w-4xl mx-auto px-4 py-8">
         {/* Progress Steps */}
-        {currentStep !== 'phone' && (
+        {currentStep !== 'contact' && (
           <div className="mb-10">
             {/* Desktop stepper — full step indicators */}
             <div className="hidden md:flex items-center justify-between">
@@ -989,7 +1015,7 @@ export default function ApplyPage() {
         <div className="animate-fadeIn">{renderStepContent()}</div>
 
         {/* Navigation Buttons */}
-        {!['phone', 'loan-type', 'review'].includes(currentStep) && (
+        {!['contact', 'loan-type', 'review'].includes(currentStep) && (
           <div className="mt-8 max-w-2xl mx-auto border-t border-slate-100 pt-6 flex justify-between">
             <Button variant="outline" size="lg" onClick={handleBack}>
               Back

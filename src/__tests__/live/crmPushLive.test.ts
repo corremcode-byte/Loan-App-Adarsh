@@ -52,7 +52,7 @@ async function crm(method: string, url: string, body?: unknown) {
 describeLive('LIVE: an LOS application becomes an LMS-ready CRM lead', () => {
   const phone = `9${String(crypto.randomInt(0, 1e9)).padStart(9, '0')}`;
   const application = {
-    phoneNumber: phone, isPhoneVerified: true, loanType: 'secured',
+    phoneNumber: phone, loanType: 'secured',
     firstName: 'E2E-Test', middleName: 'Live', lastName: 'Applicant',
     gender: 'female', dateOfBirth: '1990-04-15', maritalStatus: 'married', email: `e2e.${phone}@example.com`,
     address: { street: '12 MG Road', city: 'Pune', state: 'Maharashtra', pincode: '411001' },

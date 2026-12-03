@@ -17,12 +17,15 @@ interface PersonalDetailsProps {
   };
   onChange: (field: string, value: string) => void;
   errors?: Record<string, string>;
+  /** The email was verified on the first step: shown, not editable (a change would need a new code). */
+  emailVerified?: boolean;
 }
 
 export default function PersonalDetails({
   data,
   onChange,
   errors = {},
+  emailVerified = false,
 }: PersonalDetailsProps) {
   const genderOptions = [
     { value: 'male', label: 'Male' },
@@ -101,6 +104,8 @@ export default function PersonalDetails({
             value={data.email}
             onChange={(e) => onChange('email', e.target.value)}
             error={errors.email}
+            readOnly={emailVerified}
+            helperText={emailVerified ? 'Verified on the first step. To use another email, go back to the Contact step.' : undefined}
             required
           />
 
