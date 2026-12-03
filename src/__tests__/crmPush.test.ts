@@ -184,7 +184,7 @@ describe('Part B: push to the CRM after the response', () => {
   it('pushed twice: the CRM answers alreadyExisted, it counts as sent, and there is still one lead', async () => {
     const { id } = await submit();
     // The CRM got it, but LOS never recorded that (say the process stopped first).
-    const first = await fetch(crm.url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': crm.apiKey }, body: JSON.stringify({ externalId: id, contactName: 'Asha Rao', phone: '9123456780' }) });
+    const first = await fetch(crm.url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': crm.apiKey }, body: JSON.stringify({ externalId: id, orgUid: '0578570a-d049-4f4a-99b4-d1b3dea67e20', contactName: 'Asha Rao', phone: '9123456780' }) });
     expect(first.status).toBe(201);
 
     await runAfterTasks();

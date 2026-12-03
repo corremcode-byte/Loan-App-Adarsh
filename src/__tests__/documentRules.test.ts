@@ -69,7 +69,7 @@ describe('file checks (same as the CRM upload middleware)', () => {
 
 describe('crmClient: documents', () => {
   const config = { url: 'http://crm.local/leads/external-intake', apiKey: 'k'.repeat(32) };
-  const doc = { externalId: '665f1c2e9b1e8a0012345678', kind: 'pan', clientDocumentId: 'a:pan:b', filename: 'pan.pdf', contentType: 'application/pdf', bytes: PDF };
+  const doc = { externalId: '665f1c2e9b1e8a0012345678', orgUid: '0578570a-d049-4f4a-99b4-d1b3dea67e20', kind: 'pan', clientDocumentId: 'a:pan:b', filename: 'pan.pdf', contentType: 'application/pdf', bytes: PDF };
   const reply = (status: number, body: unknown, headers: Record<string, string> = {}): FetchLike =>
     async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 
@@ -88,11 +88,12 @@ describe('crmClient: documents', () => {
     expect(headers['x-api-key']).toBe(config.apiKey);
     expect(headers['x-timestamp']).toBe('1764150000');
     const fileSha = crypto.createHash('sha256').update(PDF).digest('hex');
-    expect(headers['x-signature']).toBe(crypto.createHmac('sha256', secret).update(`1764150000.${doc.externalId}.pan.a:pan:b.${fileSha}`).digest('hex'));
+    expect(headers['x-signature']).toBe(crypto.createHmac('sha256', secret).update(`1764150000.${doc.externalId}.pan.a:pan:b.${fileSha}.${doc.orgUid}`).digest('hex'));
     expect(signDocument(secret, '1764150000', { ...doc, sha256: fileSha })).toBe(headers['x-signature']);
     const form = seen!.init.body as FormData;
     expect(form.get('kind')).toBe('pan');
     expect(form.get('clientDocumentId')).toBe('a:pan:b');
+    expect(form.get('orgUid')).toBe(doc.orgUid); // P6: sent and signed
     expect((form.get('file') as File).name).toBe('pan.pdf');
   });
 

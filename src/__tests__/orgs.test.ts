@@ -2,8 +2,8 @@
  * Multi-org P5: the Console keeps LOS's copy of each org (signed PUT), reads
  * its usage (signed GET), and an org's apply link takes applications only
  * while the org is active with LOS on. The email code is bound to the org it
- * was verified on, and the application is stored with that org. Until P6, an
- * org other than Correm is held back from Correm's CRM intake.
+ * was verified on, and the application is stored with that org. P6: the
+ * application goes to the CRM with its org (orgUid, signed).
  * On a throwaway in-memory MongoDB, against a local fake CRM.
  */
 import crypto from 'crypto';
@@ -147,7 +147,7 @@ describe('the Console link', () => {
 });
 
 describe('an org\'s apply link', () => {
-  it('the email is verified on the org\'s link and the application is stored with the org; held back from Correm\'s CRM until P6', async () => {
+  it('the email is verified on the org\'s link the application is stored with the org and sent to the CRM in that org (P6)', async () => {
     const f = form();
     const token = await verifiedToken(f.email as string, SLUG);
     expect(otp.verifyEmailToken(token)).toMatchObject({ ok: true, orgUid: ORG });
@@ -157,9 +157,9 @@ describe('an org\'s apply link', () => {
     expect(stored.orgUid).toBe(ORG);
     expect(stored).not.toHaveProperty('orgSlug');
     await runAfterTasks();
-    expect(crm.requests).toHaveLength(0);
-    expect(await crmSync.syncApplication(String(stored._id))).toEqual({ outcome: 'skipped', reason: 'org-not-linked' });
-    expect((await Application.findById(stored._id).lean()).crmSyncStatus).toBe('pending');
+    const lead = crm.leads.get(String(stored._id));
+    expect(lead?.body.orgUid).toBe(ORG); // P6: the CRM is told the org, inside the signed body
+    expect((await Application.findById(stored._id).lean()).crmSyncStatus).toBe('sent');
     expect((await crmSync.retryDueApplications()).checked).toBe(0);
   });
 
@@ -214,7 +214,9 @@ describe('usage', () => {
     const r = await consoleCall(getUsage, 'GET', ORG, undefined, { suffix: '/usage' });
     expect(r.status).toBe(200);
     const apps = await Application.find({ orgUid: ORG }).lean();
-    const bytes = apps.flatMap((a: { documents: Array<{ size: number }> }) => a.documents).reduce((n: number, d: { size: number }) => n + d.size, 0);
+    // Only files LOS still stores (P6: a document the CRM confirmed is deleted from LOS).
+    const bytes = apps.flatMap((a: { documents: Array<{ size: number; fileDeletedAt?: Date | null }> }) => a.documents)
+      .filter((d: { fileDeletedAt?: Date | null }) => !d.fileDeletedAt).reduce((n: number, d: { size: number }) => n + d.size, 0);
     expect(r.body.usage).toEqual({ applications: apps.length, files_bytes: bytes });
     expect(apps.length).toBe(3);
     expect(bytes).toBeGreaterThan(0);
