@@ -72,11 +72,14 @@ const steps: { key: FormStep; label: string }[] = [
 // Not persisted: the verified-email token (page state only), panNumber/aadhaarNumber
 // (government identity documents), expectedEMI (derived/calculated).
 
-const DRAFT_STORAGE_KEY = 'loanease_apply_draft';
+const DRAFT_STORAGE_KEY_BASE = 'loanease_apply_draft';
+// One draft per org's apply link, so a draft started on one lender's link
+// never shows up on another's. Absent slug (/apply) keeps the old key.
+const draftStorageKey = (orgSlug?: string) => (orgSlug ? `${DRAFT_STORAGE_KEY_BASE}:${orgSlug}` : DRAFT_STORAGE_KEY_BASE);
 const DRAFT_VERSION = 'v1';
 const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
 
-function saveDraft(formData: ApplicationFormData, submissionKey: string): void {
+function saveDraft(DRAFT_STORAGE_KEY: string, formData: ApplicationFormData, submissionKey: string): void {
   if (!formData.phoneNumber) return;
   try {
     sessionStorage.setItem(
@@ -116,7 +119,7 @@ function saveDraft(formData: ApplicationFormData, submissionKey: string): void {
   }
 }
 
-function loadDraft(): Partial<ApplicationFormData> | null {
+function loadDraft(DRAFT_STORAGE_KEY: string): Partial<ApplicationFormData> | null {
   try {
     const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
     if (!raw) return null;
@@ -243,7 +246,7 @@ function loadDraft(): Partial<ApplicationFormData> | null {
 }
 
 /** The submission key saved with a still-valid draft, if any. */
-function loadDraftSubmissionKey(): string | null {
+function loadDraftSubmissionKey(DRAFT_STORAGE_KEY: string): string | null {
   try {
     const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
     if (!raw) return null;
@@ -256,13 +259,19 @@ function loadDraftSubmissionKey(): string | null {
   }
 }
 
-function clearDraft(): void {
+function clearDraft(DRAFT_STORAGE_KEY: string): void {
   try {
     sessionStorage.removeItem(DRAFT_STORAGE_KEY);
   } catch { /* noop */ }
 }
 
-export default function ApplyPage() {
+/**
+ * The apply wizard. Multi-org (P5): `orgSlug` is the org of the apply link
+ * (/<slug>/apply); absent on /apply, which is the default org's. It goes with
+ * the email code requests and the application.
+ */
+export default function ApplyWizard({ orgSlug }: { orgSlug?: string }) {
+  const draftKey = draftStorageKey(orgSlug);
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState<FormStep>('contact');
   // The signed token from POST /api/otp/email/verify, for verifiedEmail. In
@@ -333,8 +342,8 @@ export default function ApplyPage() {
   // Restore draft on mount. sessionStorage is not available during SSR, so this
   // runs only on the client after hydration.
   useEffect(() => {
-    submissionKeyRef.current = loadDraftSubmissionKey() || newSubmissionKey();
-    const draft = loadDraft();
+    submissionKeyRef.current = loadDraftSubmissionKey(draftKey) || newSubmissionKey();
+    const draft = loadDraft(draftKey);
     if (!draft) return;
     setFormData({
       ...initialFormData,
@@ -344,13 +353,13 @@ export default function ApplyPage() {
       aadhaarNumber: initialFormData.aadhaarNumber,
       expectedEMI: initialFormData.expectedEMI,
     } as ApplicationFormData);
-  }, []); // runs once on mount
+  }, [draftKey]); // runs once on mount (draftKey is fixed for the page)
 
   // Persist allowed fields on every formData change, unless already submitted
   useEffect(() => {
     if (submittedRef.current) return;
-    saveDraft(formData, submissionKeyRef.current);
-  }, [formData]);
+    saveDraft(draftKey, formData, submissionKeyRef.current);
+  }, [formData, draftKey]);
 
   // Warn before leaving a started, incomplete application
   useEffect(() => {
@@ -487,6 +496,7 @@ export default function ApplyPage() {
         aadhaarNumber: formData.aadhaarNumber.replace(/\s/g, ''),
         submissionKey: submissionKeyRef.current,
         emailVerificationToken: emailToken,
+        ...(orgSlug ? { orgSlug } : {}),
         // The GSTIN lives in page state (FinancialDetails), so it was never submitted.
         ...(formData.occupation === 'business' && gstinNumber.trim()
           ? { gstinNumber: gstinNumber.trim().toUpperCase() }
@@ -499,7 +509,7 @@ export default function ApplyPage() {
       const data = await response.json().catch(() => ({}));
       if (data.success) {
         submittedRef.current = true;
-        clearDraft();
+        clearDraft(draftKey);
         router.push('/thank-you');
       } else if (response.status === 401 && data.code === 'EMAIL_NOT_VERIFIED') {
         // Token expired (or the page was reloaded): verify the email again; the form data stays.
@@ -535,6 +545,7 @@ export default function ApplyPage() {
       case 'contact':
         return (
           <ContactVerification
+            orgSlug={orgSlug}
             email={formData.email}
             phoneNumber={formData.phoneNumber}
             notice={contactNotice}
