@@ -21,7 +21,6 @@ export interface Address {
 
 export interface ApplicationFormData {
   phoneNumber: string;
-  isPhoneVerified: boolean;
   loanType: 'secured' | 'unsecured' | '';
 
   // Personal Details
@@ -45,6 +44,8 @@ export interface ApplicationFormData {
   employerName: string;
   monthlyIncome: number;
   yearsOfExperience: number;
+  // Business applicants only; typed on the financial step (verification is still simulated).
+  gstinNumber?: string;
 
   // Loan History
   hasExistingLoans: 'yes' | 'no' | '';   // explicit user selection — '' means unselected
@@ -72,6 +73,16 @@ export interface Application extends ApplicationFormData {
   adminNotes: string;
   createdAt: string;
   updatedAt: string;
+
+  // CRM sync (server-owned)
+  crmLeadId?: string | null;
+  crmSyncStatus?: 'pending' | 'sent' | 'failed';
+  crmSyncAttempts?: number;
+  crmLastError?: string;
+  crmSyncedAt?: string | null;
+  crmRetryable?: boolean;
+  crmValidationErrors?: Record<string, string[]> | null;
+  crmNextAttemptAt?: string | null;
 }
 
 export interface EligibilityResult {
@@ -89,7 +100,7 @@ export interface EMICalculation {
 }
 
 export type FormStep =
-  | 'phone'
+  | 'contact'
   | 'loan-type'
   | 'personal'
   | 'address'

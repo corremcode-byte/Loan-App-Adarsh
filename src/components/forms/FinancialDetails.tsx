@@ -6,6 +6,8 @@ import Select from '@/components/ui/Select';
 import { CardTitle, CardDescription } from '@/components/ui/Card';
 import { ExistingLoan } from '@/types';
 import { formatCurrency, toMonthlyEMI } from '@/lib/emi';
+import { validateGSTIN } from '@/lib/gstinValidation';
+import { MAX_OUTSTANDING_AMOUNT } from '@/lib/formValidation';
 
 interface FinancialDetailsProps {
   data: {
@@ -20,6 +22,8 @@ interface FinancialDetailsProps {
   onHasExistingLoansChange: (value: 'yes' | 'no') => void;
   onChange: (field: string, value: string | number | ExistingLoan[]) => void;
   errors?: Record<string, string>;
+  gstinNumber: string;
+  onGstinChange: (value: string) => void;
 }
 
 export default function FinancialDetails({
@@ -28,23 +32,44 @@ export default function FinancialDetails({
   onHasExistingLoansChange,
   onChange,
   errors = {},
+  gstinNumber,
+  onGstinChange,
 }: FinancialDetailsProps) {
   const [loanCount, setLoanCount] = React.useState<number>(() => {
     return data.existingLoans.length || 0;
   });
 
   // Local display state for business annual turnover.
-  // The parent stores the monthly equivalent (annualTurnover / 12) in monthlyIncome.
+  // The parent stores the monthly equivalent (Math.ceil(annualTurnover / 12)) in monthlyIncome.
   const [annualTurnover, setAnnualTurnover] = React.useState<number>(() => {
     return data.occupation === 'business' && data.monthlyIncome > 0
       ? data.monthlyIncome * 12
       : 0;
   });
 
-  // GSTIN verification — local UI state only, no API integration yet.
-  const [gstinNumber, setGstinNumber] = React.useState('');
+  // Raw-string display states — allow intermediate/invalid input without corrupting form state.
+  // Pattern: type="text" + inputMode="numeric"; only /^\d+$/ strings update parent form state.
+  const [rawTurnover, setRawTurnover] = React.useState<string>(() =>
+    data.occupation === 'business' && data.monthlyIncome > 0
+      ? String(data.monthlyIncome * 12)
+      : ''
+  );
+  const [rawMonthlyIncome, setRawMonthlyIncome] = React.useState<string>(() =>
+    data.occupation !== 'business' && data.monthlyIncome > 0
+      ? String(data.monthlyIncome)
+      : ''
+  );
+  const [rawExperience, setRawExperience] = React.useState<string>(() =>
+    data.yearsOfExperience > 0 ? String(data.yearsOfExperience) : ''
+  );
+  const [rawCibil, setRawCibil] = React.useState<string>(() =>
+    data.cibilScore > 0 ? String(data.cibilScore) : ''
+  );
+
+  // GSTIN verification UI state — gstinNumber is lifted to page.tsx for submission-path validation.
   const [gstinVerified, setGstinVerified] = React.useState(false);
   const [gstinVerifying, setGstinVerifying] = React.useState(false);
+  const [gstinError, setGstinError] = React.useState('');
 
   // Track previous occupation so we can reset income + GSTIN on occupation change.
   const prevOccupationRef = React.useRef(data.occupation);
@@ -79,12 +104,15 @@ export default function FinancialDetails({
     if (data.occupation !== prevOccupationRef.current) {
       prevOccupationRef.current = data.occupation;
       setAnnualTurnover(0);
+      setRawTurnover('');
+      setRawMonthlyIncome('');
       onChange('monthlyIncome', 0);
-      setGstinNumber('');
+      onGstinChange('');
       setGstinVerified(false);
       setGstinVerifying(false);
+      setGstinError('');
     }
-  }, [data.occupation, onChange]);
+  }, [data.occupation, onChange, onGstinChange]);
 
   // When hasExistingLoans changes to 'no', clear existing loans
   useEffect(() => {
@@ -133,6 +161,16 @@ export default function FinancialDetails({
   // On failure: display the API error message inline.
   const handleVerifyGstin = () => {
     if (!gstinNumber.trim()) return;
+
+    // Validate format and checksum before the simulated API call.
+    const validationError = validateGSTIN(gstinNumber);
+    if (validationError) {
+      setGstinError(validationError);
+      setGstinVerified(false);
+      return;
+    }
+
+    setGstinError('');
     setGstinVerifying(true);
     setGstinVerified(false);
     setTimeout(() => {
@@ -184,6 +222,7 @@ export default function FinancialDetails({
           value={data.employerName}
           onChange={(e) => onChange('employerName', e.target.value)}
           error={errors.employerName}
+          maxLength={50}
           required
         />
 
@@ -202,13 +241,15 @@ export default function FinancialDetails({
                   placeholder="e.g. 22AAAAA0000A1Z5"
                   value={gstinNumber}
                   onChange={(e) => {
-                    setGstinNumber(e.target.value.toUpperCase());
-                    // Reset verification if the user edits the GSTIN after verifying
+                    onGstinChange(e.target.value.toUpperCase());
+                    // Reset verification and any error if the user edits the GSTIN
                     if (gstinVerified) setGstinVerified(false);
+                    if (gstinError) setGstinError('');
                   }}
+                  error={gstinError || errors.gstin || undefined}
                 />
               </div>
-              <div className="flex items-end">
+              <div className="sm:pt-[26px]">
                 <button
                   type="button"
                   onClick={handleVerifyGstin}
@@ -301,14 +342,31 @@ export default function FinancialDetails({
           {data.occupation === 'business' ? (
             <Input
               label="Annual Turnover"
-              type="number"
+              type="text"
+              inputMode="numeric"
               placeholder="Enter annual turnover"
-              value={annualTurnover || ''}
+              value={rawTurnover}
               onChange={(e) => {
-                const val = parseInt(e.target.value) || 0;
-                setAnnualTurnover(val);
-                // Store the monthly equivalent so eligibility calculations work correctly
-                onChange('monthlyIncome', Math.round(val / 12));
+                const raw = e.target.value;
+                setRawTurnover(raw);
+                if (raw === '') {
+                  setAnnualTurnover(0);
+                  onChange('monthlyIncome', 0);
+                  return;
+                }
+                if (/^\d+$/.test(raw)) {
+                  const n = Number(raw);
+                  if (Number.isFinite(n)) {
+                    setAnnualTurnover(n);
+                    // Math.ceil preserves ₹60Cr / ₹5Cr monthly boundary (no rounding-down slippage)
+                    onChange('monthlyIncome', Math.ceil(n / 12));
+                  }
+                }
+              }}
+              onBlur={() => {
+                if (rawTurnover !== '' && !/^\d+$/.test(rawTurnover)) {
+                  setRawTurnover(annualTurnover > 0 ? String(annualTurnover) : '');
+                }
               }}
               error={errors.monthlyIncome}
               helperText="Annual business turnover in INR (minimum ₹1,00,00,000)"
@@ -317,16 +375,28 @@ export default function FinancialDetails({
           ) : (
             <Input
               label={data.occupation === 'salaried' ? 'Monthly Salary' : 'Monthly Income'}
-              type="number"
+              type="text"
+              inputMode="numeric"
               placeholder={
                 data.occupation === 'salaried'
                   ? 'Enter monthly salary'
                   : 'Enter monthly income'
               }
-              value={data.monthlyIncome || ''}
-              onChange={(e) =>
-                onChange('monthlyIncome', parseInt(e.target.value) || 0)
-              }
+              value={rawMonthlyIncome}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setRawMonthlyIncome(raw);
+                if (raw === '') { onChange('monthlyIncome', 0); return; }
+                if (/^\d+$/.test(raw)) {
+                  const n = Number(raw);
+                  if (Number.isFinite(n)) onChange('monthlyIncome', n);
+                }
+              }}
+              onBlur={() => {
+                if (rawMonthlyIncome !== '' && !/^\d+$/.test(rawMonthlyIncome)) {
+                  setRawMonthlyIncome(data.monthlyIncome > 0 ? String(data.monthlyIncome) : '');
+                }
+              }}
               error={errors.monthlyIncome}
               helperText={
                 data.occupation === 'salaried'
@@ -339,19 +409,30 @@ export default function FinancialDetails({
 
           <Input
             label="Years of Experience"
-            type="number"
+            type="text"
+            inputMode="numeric"
             placeholder="Enter years"
-            value={data.yearsOfExperience || ''}
-            onChange={(e) =>
-              onChange('yearsOfExperience', parseInt(e.target.value) || 0)
-            }
+            value={rawExperience}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setRawExperience(raw);
+              if (raw === '') { onChange('yearsOfExperience', 0); return; }
+              if (/^\d+$/.test(raw)) {
+                const n = Number(raw);
+                if (Number.isFinite(n)) onChange('yearsOfExperience', n);
+              }
+            }}
+            onBlur={() => {
+              if (rawExperience !== '' && !/^\d+$/.test(rawExperience)) {
+                setRawExperience(data.yearsOfExperience > 0 ? String(data.yearsOfExperience) : '');
+              }
+            }}
             error={errors.yearsOfExperience}
             helperText={
               data.occupation === 'business'
                 ? 'Years in business (minimum 3)'
                 : 'Total work experience (minimum 3 years)'
             }
-            min={0}
             required
           />
         </div>
@@ -437,6 +518,7 @@ export default function FinancialDetails({
                       onChange={(e) =>
                         handleLoanUpdate(index, 'loanType', e.target.value)
                       }
+                      error={errors[`loanType_${index}`]}
                       required
                     />
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -472,15 +554,22 @@ export default function FinancialDetails({
                         </label>
                         <Input
                           id={`outstanding-amount-${index}`}
-                          type="number"
+                          type="text"
+                          inputMode="numeric"
                           placeholder="Enter amount"
-                          value={loan.outstandingAmount || ''}
-                          onChange={(e) =>
-                            handleLoanUpdate(
-                              index,
-                              'outstandingAmount',
-                              parseInt(e.target.value) || 0
-                            )
+                          value={loan.outstandingAmount > 0 ? String(loan.outstandingAmount) : ''}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === '') { handleLoanUpdate(index, 'outstandingAmount', 0); return; }
+                            if (/^\d+$/.test(raw)) {
+                              const n = Number(raw);
+                              if (Number.isFinite(n)) handleLoanUpdate(index, 'outstandingAmount', n);
+                            }
+                          }}
+                          error={
+                            loan.outstandingAmount > MAX_OUTSTANDING_AMOUNT
+                              ? 'Outstanding amount must not exceed ₹5,00,00,00,000 (500 Crore)'
+                              : errors[`outstandingAmount_${index}`]
                           }
                           required
                         />
@@ -488,16 +577,18 @@ export default function FinancialDetails({
 
                       <Input
                         label="EMI Amount"
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
                         placeholder="Enter EMI"
-                        value={loan.emi || ''}
-                        onChange={(e) =>
-                          handleLoanUpdate(
-                            index,
-                            'emi',
-                            parseInt(e.target.value) || 0
-                          )
-                        }
+                        value={loan.emi > 0 ? String(loan.emi) : ''}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === '') { handleLoanUpdate(index, 'emi', 0); return; }
+                          if (/^\d+$/.test(raw)) {
+                            const n = Number(raw);
+                            if (Number.isFinite(n)) handleLoanUpdate(index, 'emi', n);
+                          }
+                        }}
                         required
                       />
                       <Select
@@ -563,17 +654,25 @@ export default function FinancialDetails({
 
           <Input
             label="CIBIL Score"
-            type="number"
+            type="text"
+            inputMode="numeric"
             placeholder="Enter your CIBIL score (300–900)"
-            value={data.cibilScore || ''}
+            value={rawCibil}
             onChange={(e) => {
-              const val = parseInt(e.target.value) || 0;
-              onChange('cibilScore', val > 900 ? 900 : val);
+              const raw = e.target.value;
+              setRawCibil(raw);
+              if (raw === '') { onChange('cibilScore', 0); return; }
+              if (/^\d+$/.test(raw)) {
+                const n = Number(raw);
+                if (Number.isFinite(n)) onChange('cibilScore', n > 900 ? 900 : n);
+              }
+            }}
+            onBlur={() => {
+              // Snap display to actual capped form value on blur
+              setRawCibil(data.cibilScore > 0 ? String(data.cibilScore) : '');
             }}
             error={errors.cibilScore}
             helperText="Your credit score from CIBIL, ranges from 300 to 900"
-            min={300}
-            max={900}
             required
           />
 

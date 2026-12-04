@@ -5,7 +5,6 @@ import { ApplicationFormData } from '../types';
 function base(overrides: Partial<ApplicationFormData> = {}): ApplicationFormData {
   return {
     phoneNumber: '9999999999',
-    isPhoneVerified: true,
     loanType: 'unsecured',
     firstName: 'Test',
     middleName: '',

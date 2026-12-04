@@ -1,5 +1,8 @@
 import { ApplicationFormData, FormStep } from '@/types';
 import { validateDOB } from './dobValidation';
+// The Lender CRM's intake rules. Every application is sent to the CRM and LOS
+// has no admin panel to show a CRM rejection, so each step also checks them.
+import { isCrmFirstName, isCrmEmail, isCrmPincode, isCrmAadhaar, isCrmDateOfBirth, isWholeMonths, CRM_LIMITS } from './crmRules';
 
 // ─── Character-set patterns ──────────────────────────────────────────────────
 
@@ -23,8 +26,29 @@ const ADDRESS_PATTERN = /^[\p{L}\p{M}\d\s,\-.#&'()/]+$/u;
 // \p{M} included for the same reason as NAME_PATTERN. Ampersand for "Daman & Diu".
 const CITY_PATTERN = /^[\p{L}\p{M}\s\-.&]+$/u;
 
-// Bug 19: Maximum collateral address length.
-const COLLATERAL_ADDRESS_MAX_LENGTH = 500;
+// UAT fix: Email — allows common address formats (plus-addressing, subdomains, hyphens)
+// while rejecting addresses with special characters like *, #, $, ^ in the local part or domain.
+export const EMAIL_PATTERN = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
+
+// Rule: address fields (residential street, city, collateral property address) max 150 chars.
+const COLLATERAL_ADDRESS_MAX_LENGTH = 150;
+const STREET_MAX_LENGTH = 150;
+const CITY_MAX_LENGTH = 150;
+
+// Rule: name fields max 25 characters each.
+const NAME_MAX_LENGTH = 25;
+
+// Rule: employer/business name max 50 characters.
+export const EMPLOYER_NAME_MAX_LENGTH = 50;
+
+// Rule: monthly income max ₹5 crore (annual turnover equivalent: ₹60 crore).
+const MAX_MONTHLY_INCOME = 5_00_00_000;
+
+// Rule: loan amount max ₹100 crore.
+const MAX_LOAN_AMOUNT = 1_00_00_00_000;
+
+// Rule: outstanding amount per existing loan max ₹500 crore.
+export const MAX_OUTSTANDING_AMOUNT = 5_00_00_00_000;
 
 // ─── Main validation function ────────────────────────────────────────────────
 
@@ -40,26 +64,39 @@ export function validateFormStep(
 
   switch (step) {
     case 'personal': {
-      // Bug 16: firstName required + character validation
+      // Bug 16: firstName required + character validation + max 25 chars
       if (!formData.firstName.trim()) {
         errors.firstName = 'First name is required';
+      } else if (formData.firstName.trim().length > NAME_MAX_LENGTH) {
+        errors.firstName = `First name must be ${NAME_MAX_LENGTH} characters or fewer`;
       } else if (!NAME_PATTERN.test(formData.firstName.trim())) {
         errors.firstName = 'First name can only contain letters, spaces, hyphens, and apostrophes';
+      } else if (!isCrmFirstName(formData.firstName)) {
+        // CRM rule: English letters (and digits), starting with a letter or digit.
+        errors.firstName = 'First name must start with a letter and use English letters only';
       }
 
-      // Bug 16: lastName — optional field but must be valid if provided
-      if (formData.lastName.trim() && !NAME_PATTERN.test(formData.lastName.trim())) {
-        errors.lastName = 'Last name can only contain letters, spaces, hyphens, and apostrophes';
+      // Bug 16: lastName — optional field but must be valid if provided, max 25 chars
+      if (formData.lastName.trim()) {
+        if (formData.lastName.trim().length > NAME_MAX_LENGTH) {
+          errors.lastName = `Last name must be ${NAME_MAX_LENGTH} characters or fewer`;
+        } else if (!NAME_PATTERN.test(formData.lastName.trim())) {
+          errors.lastName = 'Last name can only contain letters, spaces, hyphens, and apostrophes';
+        }
       }
 
-      // Bug 16: middleName — optional field but must be valid if provided
-      if (formData.middleName.trim() && !NAME_PATTERN.test(formData.middleName.trim())) {
-        errors.middleName = 'Middle name can only contain letters, spaces, hyphens, and apostrophes';
+      // Bug 16: middleName — optional field but must be valid if provided, max 25 chars
+      if (formData.middleName.trim()) {
+        if (formData.middleName.trim().length > NAME_MAX_LENGTH) {
+          errors.middleName = `Middle name must be ${NAME_MAX_LENGTH} characters or fewer`;
+        } else if (!NAME_PATTERN.test(formData.middleName.trim())) {
+          errors.middleName = 'Middle name can only contain letters, spaces, hyphens, and apostrophes';
+        }
       }
 
       if (!formData.email.trim()) {
         errors.email = 'Email is required';
-      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      } else if (!EMAIL_PATTERN.test(formData.email) || !isCrmEmail(formData.email)) {
         errors.email = 'Invalid email format';
       }
 
@@ -71,6 +108,7 @@ export function validateFormStep(
       } else {
         const dobError = validateDOB(formData.dateOfBirth);
         if (dobError) errors.dateOfBirth = dobError;
+        else if (!isCrmDateOfBirth(formData.dateOfBirth)) errors.dateOfBirth = 'Enter the date of birth as YYYY-MM-DD';
       }
 
       if (!formData.maritalStatus) errors.maritalStatus = 'Please select marital status';
@@ -78,23 +116,28 @@ export function validateFormStep(
     }
 
     case 'address': {
-      // Bug 17: street character validation
+      // Bug 17: street character validation + max 150 chars
       if (!formData.address.street.trim()) {
         errors.street = 'Street address is required';
+      } else if (formData.address.street.trim().length > STREET_MAX_LENGTH) {
+        errors.street = `Street address must be ${STREET_MAX_LENGTH} characters or fewer`;
       } else if (!ADDRESS_PATTERN.test(formData.address.street.trim())) {
         errors.street = 'Street address contains invalid characters';
       }
 
-      // Bug 17: city character validation
+      // Bug 17: city character validation + max 150 chars
       if (!formData.address.city.trim()) {
         errors.city = 'City is required';
+      } else if (formData.address.city.trim().length > CITY_MAX_LENGTH) {
+        errors.city = `City name must be ${CITY_MAX_LENGTH} characters or fewer`;
       } else if (!CITY_PATTERN.test(formData.address.city.trim())) {
         errors.city = 'City name can only contain letters, spaces, and hyphens';
       }
 
       if (!formData.address.state) errors.state = 'State is required';
 
-      if (!formData.address.pincode || formData.address.pincode.length !== 6) {
+      // CRM rule: 6 digits, not starting with 0.
+      if (!formData.address.pincode || !isCrmPincode(formData.address.pincode)) {
         errors.pincode = 'Valid 6-digit PIN code is required';
       }
       break;
@@ -108,8 +151,8 @@ export function validateFormStep(
         errors.panNumber = 'PAN must be in the format AAAAA0000A (5 letters, 4 digits, 1 letter)';
       }
 
-      const aadhaar = formData.aadhaarNumber.replace(/\s/g, '');
-      if (!aadhaar || aadhaar.length !== 12) {
+      // CRM rule: exactly 12 digits (spaces are removed before sending).
+      if (!isCrmAadhaar(formData.aadhaarNumber)) {
         errors.aadhaarNumber = 'Valid 12-digit Aadhaar is required';
       }
       break;
@@ -117,7 +160,11 @@ export function validateFormStep(
 
     case 'financial': {
       if (!formData.occupation) errors.occupation = 'Occupation is required';
-      if (!formData.employerName.trim()) errors.employerName = 'Employer name is required';
+      if (!formData.employerName.trim()) {
+        errors.employerName = 'Employer name is required';
+      } else if (formData.employerName.length > EMPLOYER_NAME_MAX_LENGTH) {
+        errors.employerName = `Employer name must be ${EMPLOYER_NAME_MAX_LENGTH} characters or fewer`;
+      }
 
       if (
         !formData.monthlyIncome ||
@@ -127,6 +174,11 @@ export function validateFormStep(
           formData.occupation === 'business'
             ? 'Annual turnover must be at least ₹1,00,00,000 (1 Crore)'
             : 'Monthly salary must be at least ₹35,000';
+      } else if (formData.monthlyIncome > MAX_MONTHLY_INCOME) {
+        errors.monthlyIncome =
+          formData.occupation === 'business'
+            ? 'Annual turnover must not exceed ₹60,00,00,000 (60 Crore)'
+            : 'Monthly salary must not exceed ₹5,00,00,000 (5 Crore)';
       }
 
       if (formData.yearsOfExperience < 3) {
@@ -155,6 +207,21 @@ export function validateFormStep(
         errors.hasExistingLoans = 'Please indicate whether you have existing loans';
       }
 
+      // UAT fix: outstanding amount per loan must not exceed ₹500 crore
+      formData.existingLoans.forEach((loan, i) => {
+        if (loan.outstandingAmount > MAX_OUTSTANDING_AMOUNT) {
+          errors[`outstandingAmount_${i}`] =
+            'Outstanding amount must not exceed ₹5,00,00,00,000 (500 Crore)';
+        }
+        // CRM rule: every existing loan needs its type.
+        if (formData.hasExistingLoans !== 'no' && !loan.loanType?.trim()) {
+          errors[`loanType_${i}`] = 'Loan type is required';
+        }
+      });
+      if (formData.existingLoans.length > CRM_LIMITS.existingLoansMax) {
+        errors.hasExistingLoans = `At most ${CRM_LIMITS.existingLoansMax} existing loans can be added`;
+      }
+
       // Bug 19: collateral fields for secured loans
       if (formData.loanType === 'secured') {
         if (!formData.collateral?.propertyType) {
@@ -179,17 +246,20 @@ export function validateFormStep(
     }
 
     case 'loan-details': {
-      // Bug 5: enforce minimum loan amounts
+      // Bug 5: enforce minimum loan amounts + spec maximum ₹100 crore
       const minLoanAmount = formData.loanType === 'secured' ? 100000 : 50000;
       const minLoanLabel = formData.loanType === 'secured' ? '₹1,00,000' : '₹50,000';
       if (!formData.loanAmount || formData.loanAmount < minLoanAmount) {
         errors.loanAmount = `Loan amount must be at least ${minLoanLabel}`;
+      } else if (formData.loanAmount > MAX_LOAN_AMOUNT) {
+        errors.loanAmount = 'Loan amount must not exceed ₹1,00,00,00,000 (100 Crore)';
       }
 
       if (!formData.loanPurpose) errors.loanPurpose = 'Loan purpose is required';
 
       // Bug 10: tenure must be explicitly selected
       if (!formData.preferredTenure) errors.preferredTenure = 'Tenure is required';
+      else if (!isWholeMonths(formData.preferredTenure)) errors.preferredTenure = 'Tenure must be a whole number of months';
 
       // Bug 2: interest rate minimum
       if (!formData.interestRate || formData.interestRate < 10.5) {
