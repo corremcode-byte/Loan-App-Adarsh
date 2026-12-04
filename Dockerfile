@@ -1,4 +1,4 @@
-# LOS production image (liveserver04, correm-deploy). Built by deploy/docker-compose.prod.yml.
+# LOS production image (built on the server by deploy/docker-compose.prod.yml; Hostinger VPS).
 #
 # Three stages: deps (npm ci) -> build (next build, output: "standalone") -> runner (server.js + static files only,
 # no dev dependencies, no source). No env file is ever copied in: .dockerignore drops .env*, and any .env the build
