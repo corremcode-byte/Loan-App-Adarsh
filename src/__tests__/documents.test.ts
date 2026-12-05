@@ -452,6 +452,7 @@ describe('no route lets anyone download a stored file', () => {
       'api/applications/[id]/crm-sync/route.ts',
       'api/applications/route.ts',
       'api/eligibility/route.ts',
+      'api/health/route.ts',
       'api/integrations/crm/retry/route.ts',
       'api/integrations/crm/status/route.ts',
       'api/internal/console/orgs/[id]/route.ts',
