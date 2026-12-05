@@ -1,0 +1,58 @@
+# LOS CI/CD: every push to main (= a merged PR) is tested and then deployed to the Hostinger VPS.
+# "Run workflow" deploys main's tip again (LOS has no migration files; the option exists for the same flow as CRM/LMS).
+# Server side (set up once by a person): correm-hostinger-ci-gate + correm-hostinger-deploy (backup -> exact sha ->
+# image -> recreate los-app --wait -> health 200, else automatic rollback). See deploy/hostinger-ci/README.md.
+name: Deploy LOS (Hostinger)
+
+"on":
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      allow_migration:
+        description: "Allow migration changes (tick only after the owner's OK)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hostinger-deploy-los
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Bundle main (the server takes code only from this bundle)
+        id: bundle
+        run: |
+          git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main
+          if [ "$(git rev-parse refs/remotes/origin/main)" != "$GITHUB_SHA" ]; then
+            echo "::notice::main moved on after $GITHUB_SHA; the newer run deploys. Nothing to do here."
+            echo "skip=yes" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git bundle create "$RUNNER_TEMP/main.bundle" refs/remotes/origin/main
+          echo "deploying $GITHUB_SHA ($(git log -1 --format=%s "$GITHUB_SHA" | cut -c1-80))"
+      - name: Deploy on Hostinger
+        if: steps.bundle.outputs.skip != 'yes'
+        env:
+          HOSTINGER_DEPLOY_SSH_KEY: ${{ secrets.HOSTINGER_DEPLOY_SSH_KEY }}
+          HOSTINGER_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+          ALLOW_MIGRATION: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_migration && 'yes' || 'no' }}
+        run: |
+          if [ "$ALLOW_MIGRATION" = yes ]; then bash deploy/hostinger-ci/ssh-deploy.sh deploy "$GITHUB_SHA" --allow-migration
+          else bash deploy/hostinger-ci/ssh-deploy.sh deploy "$GITHUB_SHA"; fi
+      - name: Public health (information only)
+        if: always()
+        run: echo "https://los.corremadvisory.com/apply -> $(curl -s -o /dev/null -w '%{http_code}' --max-time 15 https://los.corremadvisory.com/apply || true)"

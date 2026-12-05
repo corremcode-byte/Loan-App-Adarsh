@@ -1,5 +1,5 @@
 import { ApplicationFormData, FormStep } from '@/types';
-import { validateDOB } from './dobValidation';
+import { validateDOB, parseLocalDate, calendarAge } from './dobValidation';
 // The Lender CRM's intake rules. Every application is sent to the CRM and LOS
 // has no admin panel to show a CRM rejection, so each step also checks them.
 import { isCrmFirstName, isCrmEmail, isCrmPincode, isCrmAadhaar, isCrmDateOfBirth, isWholeMonths, CRM_LIMITS } from './crmRules';
@@ -186,12 +186,10 @@ export function validateFormStep(
       }
 
       // Bugs 11/13: experience cannot exceed age − 18
-      if (formData.dateOfBirth) {
-        const dob = new Date(formData.dateOfBirth);
-        const today = new Date();
-        const age = Math.floor(
-          (today.getTime() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000)
-        );
+      // Calendar age: on the birthday itself the person is already a year older.
+      const dob = formData.dateOfBirth ? parseLocalDate(formData.dateOfBirth) : null;
+      if (dob) {
+        const age = calendarAge(dob, new Date());
         const maxExperience = Math.max(0, age - 18);
         if (formData.yearsOfExperience > maxExperience) {
           errors.yearsOfExperience = `Years of experience (${formData.yearsOfExperience}) cannot exceed ${maxExperience} years for someone aged ${age}`;

@@ -1,0 +1,32 @@
+# LOS checks: lint, tests (own throwaway MongoDB from mongodb-memory-server), production build.
+# Runs on every PR to Dev/main, and is called by deploy.yml before every deploy.
+name: CI
+
+"on":
+  pull_request:
+    branches: [main, Dev]
+  workflow_call: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24        # same as the Dockerfile (node:24-alpine)
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # 3 lint errors exist on main today (react-hooks: setState inside an effect); they are reported here but do
+      # not block until fixed in the app code (separate PR). Tests and the build do block.
+      - run: npm run lint
+        continue-on-error: true
+      - run: npm test
+      - run: npm run build
