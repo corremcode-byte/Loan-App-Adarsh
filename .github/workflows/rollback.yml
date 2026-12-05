@@ -1,0 +1,52 @@
+# LOS rollback: Actions -> "Rollback LOS (Hostinger)" -> Run workflow -> commit sha of main to go back to.
+# The server reuses that commit's kept image if it has one (no build), else builds it.
+name: Rollback LOS (Hostinger)
+
+"on":
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit on main to put live (7-40 hex chars)"
+        required: true
+        type: string
+      allow_migration:
+        description: "Allow going back past a migration change (only after the owner's OK)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hostinger-deploy-los
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Resolve the commit (must be on main)
+        id: target
+        env:
+          INPUT_SHA: ${{ inputs.sha }}
+        run: |
+          [[ "$INPUT_SHA" =~ ^[0-9a-fA-F]{7,40}$ ]] || { echo "::error::sha: 7-40 hex characters"; exit 2; }
+          full=$(git rev-parse --verify --quiet "${INPUT_SHA,,}^{commit}") || { echo "::error::no such commit"; exit 2; }
+          git merge-base --is-ancestor "$full" refs/remotes/origin/main || { echo "::error::$full is not on main"; exit 2; }
+          echo "sha=$full" >> "$GITHUB_OUTPUT"
+          echo "rolling back to $full ($(git log -1 --format='%cs %s' "$full" | cut -c1-90))"
+          git bundle create "$RUNNER_TEMP/main.bundle" refs/remotes/origin/main
+      - name: Roll back on Hostinger
+        env:
+          HOSTINGER_DEPLOY_SSH_KEY: ${{ secrets.HOSTINGER_DEPLOY_SSH_KEY }}
+          HOSTINGER_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+          TARGET: ${{ steps.target.outputs.sha }}
+          ALLOW_MIGRATION: ${{ inputs.allow_migration && 'yes' || 'no' }}
+        run: |
+          if [ "$ALLOW_MIGRATION" = yes ]; then bash deploy/hostinger-ci/ssh-deploy.sh rollback "$TARGET" --allow-migration
+          else bash deploy/hostinger-ci/ssh-deploy.sh rollback "$TARGET"; fi

@@ -1,5 +1,6 @@
 import { ApplicationFormData, EligibilityResult } from '@/types';
 import { calculateEMI, toMonthlyEMI } from './emi';
+import { parseLocalDate, calendarAge } from './dobValidation';
 
 interface StrategyResult {
   score: number;
@@ -149,9 +150,8 @@ function assessCreditCapacity(data: ApplicationFormData): StrategyResult {
   const recommendations: string[] = [];
 
   // Years of experience check — cap at age-18 to prevent impossible values (Bugs 11/13)
-  const dob = new Date(data.dateOfBirth);
-  const today = new Date();
-  const age = Math.floor((today.getTime() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+  const dob = parseLocalDate(data.dateOfBirth) ?? new Date(data.dateOfBirth);
+  const age = calendarAge(dob, new Date());
   const maxPossibleExperience = Math.max(0, age - 18);
   const effectiveExperience = Math.min(data.yearsOfExperience, maxPossibleExperience);
 
