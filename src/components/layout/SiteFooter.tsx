@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import Logo from './Logo';
+import { orgPath } from '@/lib/homeOrg';
 
-export default function SiteFooter() {
+/** `basePath`: the org's base path (lib/homeOrg.ts), so the quick links stay in that org's LOS. */
+export default function SiteFooter({ basePath = '' }: { basePath?: string }) {
   return (
     <footer className="bg-navy-dark text-slate-400">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8">
@@ -24,9 +26,9 @@ export default function SiteFooter() {
             </p>
             <ul className="space-y-2.5">
               {[
-                { label: 'Home', href: '/' },
-                { label: 'Apply for Loan', href: '/apply' },
-                { label: 'EMI Calculator', href: '/emi-calculator' },
+                { label: 'Home', href: orgPath(basePath, '/') },
+                { label: 'Apply for Loan', href: orgPath(basePath, '/apply') },
+                { label: 'EMI Calculator', href: orgPath(basePath, '/emi-calculator') },
               ].map(({ label, href }) => (
                 <li key={label}>
                   <Link
