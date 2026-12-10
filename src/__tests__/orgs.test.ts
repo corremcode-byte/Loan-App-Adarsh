@@ -209,6 +209,34 @@ describe('an org\'s apply link', () => {
   });
 });
 
+describe('an org\'s public LOS page (/<slug>, /<slug>/apply, /<slug>/emi-calculator)', () => {
+  afterAll(async () => { await consoleCall(putOrg, 'PUT', ORG, orgPayload()); });
+
+  it('active with LOS on: open, with the org (its name goes in the header)', async () => {
+    await consoleCall(putOrg, 'PUT', ORG, orgPayload());
+    const { publicOrgPage } = await import('@/lib/orgs');
+    const page = await publicOrgPage(SLUG);
+    expect(page.state).toBe('open');
+    expect(page.state === 'open' && page.org.name).toBe('ZZ Lender');
+  });
+
+  it.each([
+    ['disabled', { status: 'disabled' }],
+    ['LOS turned off', { apps: { los: false, crm: true, lms: false } }],
+  ])('%s: "inactive" (generic page, no name, no form)', async (_label, patch) => {
+    await consoleCall(putOrg, 'PUT', ORG, orgPayload(patch));
+    const { publicOrgPage } = await import('@/lib/orgs');
+    expect(await publicOrgPage(SLUG)).toEqual({ state: 'inactive' });
+  });
+
+  it('unknown slug: not found; no slug: the home org (built-in Correm)', async () => {
+    const { publicOrgPage } = await import('@/lib/orgs');
+    expect(await publicOrgPage('zz-nobody-here')).toEqual({ state: 'not-found' });
+    const home = await publicOrgPage();
+    expect(home.state === 'open' && home.org.slug).toBe('correm');
+  });
+});
+
 describe('usage', () => {
   it('counts only the org\'s applications and stored document bytes', async () => {
     const r = await consoleCall(getUsage, 'GET', ORG, undefined, { suffix: '/usage' });

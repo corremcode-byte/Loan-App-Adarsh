@@ -269,9 +269,11 @@ function clearDraft(DRAFT_STORAGE_KEY: string): void {
  * The apply wizard. Multi-org (P5): `orgSlug` is the org of the apply link
  * (/<slug>/apply); absent on /apply, which is the default org's. It goes with
  * the email code requests and the application. `orgName` is that org's name,
- * shown in the header so the borrower sees which lender they apply to.
+ * shown in the header so the borrower sees which lender they apply to;
+ * `basePath` ('' for the home org, '/<slug>' for another) keeps the header
+ * links and the thank-you page in that org's LOS.
  */
-export default function ApplyWizard({ orgSlug, orgName }: { orgSlug?: string; orgName?: string }) {
+export default function ApplyWizard({ orgSlug, orgName, basePath = '' }: { orgSlug?: string; orgName?: string; basePath?: string }) {
   const draftKey = draftStorageKey(orgSlug);
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState<FormStep>('contact');
@@ -511,7 +513,7 @@ export default function ApplyWizard({ orgSlug, orgName }: { orgSlug?: string; or
       if (data.success) {
         submittedRef.current = true;
         clearDraft(draftKey);
-        router.push('/thank-you');
+        router.push(basePath ? `/thank-you?org=${encodeURIComponent(basePath.slice(1))}` : '/thank-you');
       } else if (response.status === 401 && data.code === 'EMAIL_NOT_VERIFIED') {
         // Token expired (or the page was reloaded): verify the email again; the form data stays.
         setEmailToken('');
@@ -938,7 +940,7 @@ export default function ApplyWizard({ orgSlug, orgName }: { orgSlug?: string; or
 
   return (
     <div className="min-h-screen bg-surface">
-      <SiteHeader variant="apply" orgName={orgName} />
+      <SiteHeader variant="apply" orgName={orgName} basePath={basePath} />
 
       <main className="max-w-4xl mx-auto px-4 py-8">
         {/* Progress Steps */}

@@ -1,44 +1,77 @@
 /**
- * Apply header (multi-org): the lender org whose apply link is open is shown
- * next to "LoanEase"; without an org the header is exactly as before.
+ * LOS header (multi-org): "LoanEase | <org name>" on the home org's pages and
+ * on /<slug>; every link stays in that org's LOS (basePath).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SiteHeader from '@/components/layout/SiteHeader';
+import SiteFooter from '@/components/layout/SiteFooter';
 
-jest.mock('next/navigation', () => ({ usePathname: () => '/correm/apply' }));
+let mockPath = '/test-lender';
+jest.mock('next/navigation', () => ({ usePathname: () => mockPath }));
 
 const render = (props: Parameters<typeof SiteHeader>[0]) => renderToStaticMarkup(createElement(SiteHeader, props));
+const hrefs = (html: string) => Array.from(html.matchAll(/href="([^"]*)"/g), (m) => m[1]);
 
-describe('apply header shows the lender org', () => {
-  it('shows "LoanEase" and the org name', () => {
-    const html = render({ variant: 'apply', orgName: 'Correm Advisory India Pvt. Ltd.' });
+describe('header shows the lender org', () => {
+  it.each(['public', 'apply'] as const)('%s header: "LoanEase" and the org name', (variant) => {
+    const html = render({ variant, orgName: 'Correm Advisory India Pvt. Ltd.' });
     expect(html).toContain('LoanEase');
-    expect(html).toContain('data-testid="apply-org-name"');
+    expect(html).toContain('data-testid="header-org-name"');
     expect(html).toContain('Correm Advisory India Pvt. Ltd.');
-    expect(html).toContain('Applying to');
-    expect(html).toContain('EMI Calculator');
   });
 
   it('a long name is cut with an ellipsis and the full name is in the tooltip', () => {
     const name = 'A Very Long Lender Company Name Private Limited For Testing';
-    const html = render({ variant: 'apply', orgName: name });
+    const html = render({ variant: 'public', orgName: name });
     expect(html).toMatch(/class="[^"]*\btruncate\b[^"]*" title="A Very Long Lender Company Name Private Limited For Testing"/);
     expect(html).toContain('min-w-0');
   });
 
-  it('without an org name the header is as before (no org block)', () => {
+  it.each(['public', 'apply'] as const)('%s header without an org name: no name block (as before)', (variant) => {
     for (const orgName of [undefined, '', '   ']) {
-      const html = render({ variant: 'apply', orgName });
+      const html = render({ variant, orgName });
       expect(html).toContain('LoanEase');
-      expect(html).not.toContain('apply-org');
-      expect(html).not.toContain('Applying to');
+      expect(html).not.toContain('header-org-name');
     }
   });
+});
 
-  it('the public header (home page) never shows an org', () => {
-    const html = render({ variant: 'public', orgName: 'Correm Advisory India Pvt. Ltd.' });
-    expect(html).not.toContain('apply-org');
-    expect(html).not.toContain('Correm Advisory India Pvt. Ltd.');
+describe('links stay in the org', () => {
+  it('home org (no basePath): /, /apply, /emi-calculator', () => {
+    mockPath = '/';
+    const links = hrefs(render({ variant: 'public', orgName: 'Correm' }));
+    expect(links).toEqual(expect.arrayContaining(['/', '/apply', '/emi-calculator']));
+    expect(links.every((h) => !h.startsWith('/correm'))).toBe(true);
+  });
+
+  it('another org: /<slug>, /<slug>/apply, /<slug>/emi-calculator — never the home org\'s pages', () => {
+    mockPath = '/test-lender';
+    const links = hrefs(render({ variant: 'public', orgName: 'Test Lender Co', basePath: '/test-lender' }));
+    expect(links).toEqual(expect.arrayContaining(['/test-lender', '/test-lender/apply', '/test-lender/emi-calculator']));
+    expect(links).not.toContain('/');
+    expect(links).not.toContain('/apply');
+    expect(links).not.toContain('/emi-calculator');
+  });
+
+  it('apply header of another org: logo -> /<slug>, EMI -> /<slug>/emi-calculator', () => {
+    const links = hrefs(render({ variant: 'apply', orgName: 'Test Lender Co', basePath: '/test-lender' }));
+    expect(links).toEqual(['/test-lender', '/test-lender/emi-calculator']);
+  });
+
+  it('footer quick links follow the org too', () => {
+    const links = hrefs(renderToStaticMarkup(createElement(SiteFooter, { basePath: '/test-lender' })));
+    expect(links).toEqual(['/test-lender', '/test-lender/apply', '/test-lender/emi-calculator']);
+    expect(hrefs(renderToStaticMarkup(createElement(SiteFooter)))).toEqual(['/', '/apply', '/emi-calculator']);
+  });
+});
+
+describe('the "not active" page', () => {
+  it('is generic: no org name, no form', async () => {
+    const { default: OrgLinkInactive } = await import('@/components/apply/OrgLinkInactive');
+    const html = renderToStaticMarkup(createElement(OrgLinkInactive));
+    expect(html).toContain('This link is not active right now');
+    expect(html).not.toMatch(/<form|<input/);
+    expect(html).not.toContain('Applications are closed');
   });
 });
