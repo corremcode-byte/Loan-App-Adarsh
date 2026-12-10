@@ -268,9 +268,10 @@ function clearDraft(DRAFT_STORAGE_KEY: string): void {
 /**
  * The apply wizard. Multi-org (P5): `orgSlug` is the org of the apply link
  * (/<slug>/apply); absent on /apply, which is the default org's. It goes with
- * the email code requests and the application.
+ * the email code requests and the application. `orgName` is that org's name,
+ * shown in the header so the borrower sees which lender they apply to.
  */
-export default function ApplyWizard({ orgSlug }: { orgSlug?: string }) {
+export default function ApplyWizard({ orgSlug, orgName }: { orgSlug?: string; orgName?: string }) {
   const draftKey = draftStorageKey(orgSlug);
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState<FormStep>('contact');
@@ -937,7 +938,7 @@ export default function ApplyWizard({ orgSlug }: { orgSlug?: string }) {
 
   return (
     <div className="min-h-screen bg-surface">
-      <SiteHeader variant="apply" />
+      <SiteHeader variant="apply" orgName={orgName} />
 
       <main className="max-w-4xl mx-auto px-4 py-8">
         {/* Progress Steps */}
