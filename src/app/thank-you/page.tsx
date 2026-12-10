@@ -1,10 +1,17 @@
-'use client';
-
 import Link from 'next/link';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
+import { isOrgSlug } from '@/lib/orgs';
+import { orgBasePath, orgPath } from '@/lib/homeOrg';
 
-export default function ThankYouPage() {
+/**
+ * After an application. `?org=<slug>` (set by the apply form of /<slug>/apply)
+ * keeps "Back to Home" and "EMI Calculator" in that org's LOS; without it, the home org's.
+ */
+export default async function ThankYouPage({ searchParams }: { searchParams: Promise<{ org?: string | string[] }> }) {
+  const { org } = await searchParams;
+  const slug = typeof org === 'string' ? org.toLowerCase() : '';
+  const basePath = isOrgSlug(slug) ? orgBasePath(slug) : '';
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center px-4 py-12">
       <Card className="max-w-lg w-full text-center">
@@ -61,10 +68,10 @@ export default function ThankYouPage() {
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Link href="/">
+            <Link href={orgPath(basePath, '/')}>
               <Button variant="outline" className="w-full sm:w-auto">Back to Home</Button>
             </Link>
-            <Link href="/emi-calculator">
+            <Link href={orgPath(basePath, '/emi-calculator')}>
               <Button className="w-full sm:w-auto">EMI Calculator</Button>
             </Link>
           </div>

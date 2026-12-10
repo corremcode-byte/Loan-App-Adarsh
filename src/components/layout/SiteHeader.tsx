@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Logo from './Logo';
+import { orgPath } from '@/lib/homeOrg';
 
 interface SiteHeaderProps {
   /**
@@ -13,51 +14,58 @@ interface SiteHeaderProps {
   variant?: 'public' | 'apply';
   sticky?: boolean;
   /**
-   * 'apply' only: the lender org whose apply link is open, shown next to the logo
-   * so the borrower sees which company they apply to. Absent = header as before.
+   * The lender org whose LOS is open, shown as "LoanEase | <name>" so the
+   * borrower sees which company they apply to. Absent = no name (as before).
    */
   orgName?: string;
+  /** The org's base path (lib/homeOrg.ts): '' for the home org, '/<slug>' for another; every link stays in it. */
+  basePath?: string;
 }
 
-const navLinks = [
-  { label: 'Home', href: '/' },
-  { label: 'EMI Calculator', href: '/emi-calculator' },
-];
+/** "| <org name>" after the logo. Long names are cut with an ellipsis (mobile); the full name is in the tooltip. */
+function OrgName({ name }: { name?: string }) {
+  const lender = name?.trim();
+  if (!lender) return null;
+  return (
+    <>
+      <span className="h-7 w-px shrink-0 bg-slate-200" aria-hidden="true" />
+      <span className="min-w-0 truncate text-sm font-semibold text-slate-700 sm:text-base" title={lender} data-testid="header-org-name">
+        {lender}
+      </span>
+    </>
+  );
+}
 
-export default function SiteHeader({ variant = 'public', sticky = true, orgName }: SiteHeaderProps) {
+export default function SiteHeader({ variant = 'public', sticky = true, orgName, basePath = '' }: SiteHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
 
   const positionClass = sticky ? 'sticky top-0 z-50' : 'relative';
 
+  const home = orgPath(basePath, '/');
+  const applyHref = orgPath(basePath, '/apply');
+  const emiHref = orgPath(basePath, '/emi-calculator');
+  const navLinks = [
+    { label: 'Home', href: home },
+    { label: 'EMI Calculator', href: emiHref },
+  ];
+
   const isActive = (href: string) =>
-    href === '/' ? pathname === '/' : pathname.startsWith(href);
+    href === home ? pathname === home : pathname.startsWith(href);
 
   // ── Apply variant — minimal strip, no marketing nav ─────────────────────────
   if (variant === 'apply') {
-    const lender = orgName?.trim();
     return (
       <header className={`bg-white/95 backdrop-blur-sm border-b border-slate-100 shadow-sm ${positionClass}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <Link href="/" aria-label="LoanEase home" className="shrink-0">
+            <Link href={home} aria-label="LoanEase home" className="shrink-0">
               <Logo />
             </Link>
-            {lender && (
-              <>
-                <span className="h-7 w-px shrink-0 bg-slate-200" aria-hidden="true" />
-                {/* Long names are cut with an ellipsis (mobile); the full name is in the tooltip. */}
-                <span className="flex min-w-0 flex-col leading-tight" data-testid="apply-org">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Applying to</span>
-                  <span className="truncate text-sm font-semibold text-slate-700" title={lender} data-testid="apply-org-name">
-                    {lender}
-                  </span>
-                </span>
-              </>
-            )}
+            <OrgName name={orgName} />
           </div>
           <Link
-            href="/emi-calculator"
+            href={emiHref}
             className="shrink-0 text-sm font-medium text-slate-500 hover:text-navy transition-colors"
           >
             EMI Calculator
@@ -74,10 +82,11 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName 
         <div className="flex items-center h-[72px]">
 
           {/* Left zone — logo, flex-1 keeps center nav truly centered */}
-          <div className="flex-1 flex items-center">
-            <Link href="/" aria-label="LoanEase home">
+          <div className="flex-1 min-w-0 flex items-center gap-3">
+            <Link href={home} aria-label="LoanEase home" className="shrink-0">
               <Logo />
             </Link>
+            <OrgName name={orgName} />
           </div>
 
           {/* Center zone — primary navigation, desktop only */}
@@ -105,11 +114,11 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName 
           </nav>
 
           {/* Right zone — actions on desktop, hamburger on mobile */}
-          <div className="flex-1 flex items-center justify-end">
+          <div className="shrink-0 md:flex-1 flex items-center justify-end">
             {/* Desktop actions */}
             <div className="hidden md:flex items-center gap-5">
               <Link
-                href="/apply"
+                href={applyHref}
                 className="inline-flex items-center justify-center bg-gold text-navy-dark hover:bg-gold-dark font-bold text-sm px-5 py-2 rounded-lg shadow-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-gold/50 focus:ring-offset-2 active:scale-[0.98]"
               >
                 Apply Now
@@ -171,7 +180,7 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName 
             {/* Primary CTA */}
             <div className="border-t border-slate-100 pt-3">
               <Link
-                href="/apply"
+                href={applyHref}
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex items-center justify-center w-full py-3 px-4 bg-gold text-navy-dark rounded-lg font-bold text-sm hover:bg-gold-dark transition-colors focus:outline-none focus:ring-2 focus:ring-gold/50"
               >

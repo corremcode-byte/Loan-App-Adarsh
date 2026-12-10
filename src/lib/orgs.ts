@@ -15,6 +15,7 @@ import dbConnect from '@/lib/mongodb';
 import Org, { type IOrg } from '@/models/Org';
 
 import { CORREM_ORG_UID } from '@/lib/orgIds';
+import { homeOrgSlug } from '@/lib/homeOrg';
 
 export { CORREM_ORG_UID };
 // The Console's slug rule (3-40 characters, a-z 0-9 and single hyphens).
@@ -30,7 +31,8 @@ const BUILT_IN_CORREM: OrgInfo = {
   orgUid: CORREM_ORG_UID, slug: 'correm', name: 'Correm', status: 'active', apps: { los: true, crm: true, lms: true }, storage: { blocked: false },
 };
 
-export const defaultOrgSlug = (): string => (process.env.DEFAULT_ORG_SLUG || 'correm').trim().toLowerCase();
+/** The home org's slug (HOME_ORG_SLUG, else DEFAULT_ORG_SLUG, else "correm"): the org of the links without a slug. */
+export const defaultOrgSlug = (): string => homeOrgSlug();
 
 export const isOrgSlug = (s: unknown): s is string => typeof s === 'string' && SLUG_RE.test(s) && !s.includes('--');
 
@@ -57,6 +59,20 @@ export async function findOrgByUid(orgUid: string): Promise<OrgInfo | null> {
 }
 
 export const takesApplications = (org: OrgInfo): boolean => org.status === 'active' && org.apps.los;
+
+export type PublicOrgPage =
+  | { state: 'not-found' }
+  /** Disabled or LOS off: a generic "not active" page, with neither the org's name nor a form. */
+  | { state: 'inactive' }
+  | { state: 'open'; org: OrgInfo };
+
+/** What an org's public LOS page (/<slug>, /<slug>/apply, /<slug>/emi-calculator) shows; no slug = the home org. */
+export async function publicOrgPage(slug?: string): Promise<PublicOrgPage> {
+  const org = await findOrgBySlug((slug ?? defaultOrgSlug()).toLowerCase());
+  if (!org) return { state: 'not-found' };
+  if (!takesApplications(org)) return { state: 'inactive' };
+  return { state: 'open', org };
+}
 
 export const STORAGE_FULL_MESSAGE = (orgName: string) => `${orgName} cannot accept documents right now. Please try again later.`;
 
