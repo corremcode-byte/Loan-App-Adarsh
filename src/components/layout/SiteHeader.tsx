@@ -12,6 +12,11 @@ interface SiteHeaderProps {
    */
   variant?: 'public' | 'apply';
   sticky?: boolean;
+  /**
+   * 'apply' only: the lender org whose apply link is open, shown next to the logo
+   * so the borrower sees which company they apply to. Absent = header as before.
+   */
+  orgName?: string;
 }
 
 const navLinks = [
@@ -19,7 +24,7 @@ const navLinks = [
   { label: 'EMI Calculator', href: '/emi-calculator' },
 ];
 
-export default function SiteHeader({ variant = 'public', sticky = true }: SiteHeaderProps) {
+export default function SiteHeader({ variant = 'public', sticky = true, orgName }: SiteHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
 
@@ -30,15 +35,30 @@ export default function SiteHeader({ variant = 'public', sticky = true }: SiteHe
 
   // ── Apply variant — minimal strip, no marketing nav ─────────────────────────
   if (variant === 'apply') {
+    const lender = orgName?.trim();
     return (
       <header className={`bg-white/95 backdrop-blur-sm border-b border-slate-100 shadow-sm ${positionClass}`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between">
-          <Link href="/" aria-label="LoanEase home">
-            <Logo />
-          </Link>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link href="/" aria-label="LoanEase home" className="shrink-0">
+              <Logo />
+            </Link>
+            {lender && (
+              <>
+                <span className="h-7 w-px shrink-0 bg-slate-200" aria-hidden="true" />
+                {/* Long names are cut with an ellipsis (mobile); the full name is in the tooltip. */}
+                <span className="flex min-w-0 flex-col leading-tight" data-testid="apply-org">
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Applying to</span>
+                  <span className="truncate text-sm font-semibold text-slate-700" title={lender} data-testid="apply-org-name">
+                    {lender}
+                  </span>
+                </span>
+              </>
+            )}
+          </div>
           <Link
             href="/emi-calculator"
-            className="text-sm font-medium text-slate-500 hover:text-navy transition-colors"
+            className="shrink-0 text-sm font-medium text-slate-500 hover:text-navy transition-colors"
           >
             EMI Calculator
           </Link>

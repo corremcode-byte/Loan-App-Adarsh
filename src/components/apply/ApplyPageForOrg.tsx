@@ -15,5 +15,6 @@ export default async function ApplyPageForOrg({ slug }: { slug?: string }) {
   if (!takesApplications(org)) return <ApplyUnavailable orgName={org.name} />;
   // P8: the lender's storage is full; the application needs documents, so it can not be taken now.
   if (org.storage.blocked) return <ApplyUnavailable orgName={org.name} message={STORAGE_FULL_MESSAGE(org.name)} />;
-  return <ApplyWizard orgSlug={slug ? org.slug : undefined} />;
+  // Only an org that takes applications gets here, so a disabled org's name is never shown in the header.
+  return <ApplyWizard orgSlug={slug ? org.slug : undefined} orgName={org.name} />;
 }
