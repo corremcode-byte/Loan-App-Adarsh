@@ -24,6 +24,7 @@ export default async function ApplyPageForOrg({ slug }: { slug?: string }) {
     <ApplyWizard
       orgSlug={slug ? org.slug : undefined}
       orgName={org.name}
+      orgLogo={org.logoUrl}
       basePath={slug ? orgBasePath(org.slug) : ''}
     />
   );
