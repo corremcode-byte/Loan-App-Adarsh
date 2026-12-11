@@ -1,4 +1,5 @@
 import mongoose, { Schema } from 'mongoose';
+import type { OrgLogo } from '@/lib/orgLogo';
 
 /**
  * Multi-org (P5): LOS's copy of an org of the Correm Console registry. Written
@@ -15,6 +16,8 @@ export interface IOrg {
   limits: { filesBytes?: number; dbBytes?: number };
   /** P8: the org's files storage as the Console last worked it out (all apps together). blocked = no new uploads. */
   storage?: { blocked: boolean; filesUsedBytes?: number; filesLimitBytes?: number };
+  /** The org's logo from the Console (lib/orgLogo.ts); absent = none. Read without `data` except by GET /api/org-logo. */
+  logo?: OrgLogo;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,6 +41,18 @@ const OrgSchema = new Schema<IOrg>(
       blocked: { type: Boolean, default: false },
       filesUsedBytes: { type: Number },
       filesLimitBytes: { type: Number },
+    },
+    logo: {
+      type: new Schema(
+        {
+          mime: { type: String, enum: ['image/png', 'image/jpeg', 'image/webp'], required: true },
+          sha256: { type: String, required: true },
+          data: { type: Buffer, required: true },
+          size: { type: Number, required: true },
+        },
+        { _id: false },
+      ),
+      required: false,
     },
   },
   { timestamps: true, collection: 'orgs' },

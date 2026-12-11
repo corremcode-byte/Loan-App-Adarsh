@@ -457,9 +457,18 @@ describe('no route lets anyone download a stored file', () => {
       'api/integrations/crm/status/route.ts',
       'api/internal/console/orgs/[id]/route.ts',
       'api/internal/console/orgs/[id]/usage/route.ts',
+      // The org's public logo (from the Console): org branding only, never an applicant's file (checked below).
+      'api/org-logo/[slug]/route.ts',
       'api/otp/email/send/route.ts',
       'api/otp/email/verify/route.ts',
     ]);
+  });
+
+  it('the org logo route reads only the org record (no application, no document store)', () => {
+    const src = fs.readFileSync(path.join(appDir, 'api', 'org-logo', '[slug]', 'route.ts'), 'utf8');
+    const imports = Array.from(src.matchAll(/from '([^']+)'/g), (m) => m[1]).sort();
+    expect(imports).toEqual(['@/lib/mongodb', '@/lib/orgs', '@/models/Org']);
+    expect(src).not.toMatch(/Application|documentStore|GridFS|documents/);
   });
 
   it('the routes that do exist return no file content', async () => {

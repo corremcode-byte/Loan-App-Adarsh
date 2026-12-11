@@ -18,17 +18,28 @@ interface SiteHeaderProps {
    * borrower sees which company they apply to. Absent = no name (as before).
    */
   orgName?: string;
+  /** The org's logo URL (GET /api/org-logo/<slug>), shown before its name; absent/null = name only. */
+  orgLogo?: string | null;
   /** The org's base path (lib/homeOrg.ts): '' for the home org, '/<slug>' for another; every link stays in it. */
   basePath?: string;
 }
 
-/** "| <org name>" after the logo. Long names are cut with an ellipsis (mobile); the full name is in the tooltip. */
-function OrgName({ name }: { name?: string }) {
+/**
+ * "| <logo> <org name>" after the LoanEase logo. Long names are cut with an ellipsis (mobile); the full name is in
+ * the tooltip. No name = nothing (not even the logo).
+ */
+function OrgName({ name, logo }: { name?: string; logo?: string | null }) {
   const lender = name?.trim();
   if (!lender) return null;
   return (
     <>
       <span className="h-7 w-px shrink-0 bg-slate-200" aria-hidden="true" />
+      {logo && (
+        // A small same-origin image from /api/org-logo: next/image would add nothing here.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={logo} alt="" width={28} height={28} data-testid="header-org-logo"
+          className="h-7 w-7 shrink-0 rounded object-contain" />
+      )}
       <span className="min-w-0 truncate text-sm font-semibold text-slate-700 sm:text-base" title={lender} data-testid="header-org-name">
         {lender}
       </span>
@@ -36,7 +47,7 @@ function OrgName({ name }: { name?: string }) {
   );
 }
 
-export default function SiteHeader({ variant = 'public', sticky = true, orgName, basePath = '' }: SiteHeaderProps) {
+export default function SiteHeader({ variant = 'public', sticky = true, orgName, orgLogo, basePath = '' }: SiteHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname() ?? '';
 
@@ -62,7 +73,7 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName,
             <Link href={home} aria-label="LoanEase home" className="shrink-0">
               <Logo />
             </Link>
-            <OrgName name={orgName} />
+            <OrgName name={orgName} logo={orgLogo} />
           </div>
           <Link
             href={emiHref}
@@ -86,7 +97,7 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName,
             <Link href={home} aria-label="LoanEase home" className="shrink-0">
               <Logo />
             </Link>
-            <OrgName name={orgName} />
+            <OrgName name={orgName} logo={orgLogo} />
           </div>
 
           {/* Center zone — primary navigation, desktop only */}

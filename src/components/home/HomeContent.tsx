@@ -10,7 +10,7 @@ import { orgPath } from '@/lib/homeOrg';
  * The LOS home page: the home org's at /, any other org's at /<slug> (app/[slug]/page.tsx).
  * `orgName` shows in the header; `basePath` keeps every link in that org's LOS.
  */
-export default function HomeContent({ orgName, basePath = '' }: { orgName?: string; basePath?: string }) {
+export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgName?: string; orgLogo?: string | null; basePath?: string }) {
   const applyHref = orgPath(basePath, '/apply');
   return (
     <div
@@ -20,7 +20,7 @@ export default function HomeContent({ orgName, basePath = '' }: { orgName?: stri
           'radial-gradient(ellipse 120% 45% at 50% 0%, rgba(34,50,101,0.05) 0%, transparent 70%)',
       }}
     >
-      <SiteHeader sticky orgName={orgName} basePath={basePath} />
+      <SiteHeader sticky orgName={orgName} orgLogo={orgLogo} basePath={basePath} />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 

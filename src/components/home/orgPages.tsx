@@ -4,17 +4,17 @@ import OrgLinkInactive from '@/components/apply/OrgLinkInactive';
 import { isOrgSlug, publicOrgPage, type OrgInfo } from '@/lib/orgs';
 
 /**
- * The home org's name for the pages without a slug (/ and /emi-calculator).
+ * The home org's name and logo for the pages without a slug (/ and /emi-calculator).
  * Those pages are the site itself: they always render, just without a name
- * when the home org is not open or its record can not be read.
+ * (and logo) when the home org is not open or its record can not be read.
  */
-export async function homeOrgName(): Promise<string | undefined> {
+export async function homeOrgBrand(): Promise<{ orgName?: string; orgLogo?: string | null }> {
   try {
     const page = await publicOrgPage();
-    return page.state === 'open' ? page.org.name : undefined;
+    return page.state === 'open' ? { orgName: page.org.name, orgLogo: page.org.logoUrl } : {};
   } catch (err) {
     console.error('[los] home org name not available:', err instanceof Error ? err.message : err);
-    return undefined;
+    return {};
   }
 }
 
