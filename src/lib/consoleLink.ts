@@ -19,6 +19,7 @@ import dbConnect from '@/lib/mongodb';
 import Org from '@/models/Org';
 import Application from '@/models/Application';
 import { isOrgSlug } from '@/lib/orgs';
+import { parseConsoleLogo, type OrgLogo } from '@/lib/orgLogo';
 
 const SIGNATURE_WINDOW_MS = 5 * 60_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,6 +59,8 @@ export interface ConsoleOrg {
   apps: { los: boolean; crm: boolean; lms: boolean }; limits: { filesBytes?: number; dbBytes?: number };
   /** P8 (optional: older Consoles do not send it). */
   storage: { blocked: boolean; filesUsedBytes?: number; filesLimitBytes?: number };
+  /** The org's logo: undefined = not sent (older Console: keep the stored one), null = remove it. */
+  logo?: OrgLogo | null;
 }
 
 export function parseConsoleOrg(body: unknown): { ok: true; org: ConsoleOrg } | { ok: false; message: string } {
@@ -80,6 +83,8 @@ export function parseConsoleOrg(body: unknown): { ok: true; org: ConsoleOrg } | 
     const v = st[k];
     if (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0) storage[k] = v;
   }
+  const logo = parseConsoleLogo(b.logo);
+  if (!logo.ok) return { ok: false, message: logo.message };
   return {
     ok: true,
     org: {
@@ -87,6 +92,7 @@ export function parseConsoleOrg(body: unknown): { ok: true; org: ConsoleOrg } | 
       apps: { los: apps.los, crm: apps.crm === true, lms: apps.lms === true },
       limits: cleanLimits,
       storage,
+      ...(logo.logo !== undefined ? { logo: logo.logo } : {}),
     },
   };
 }
@@ -101,9 +107,11 @@ export async function upsertConsoleOrg(orgUid: string, org: ConsoleOrg): Promise
   const other = await Org.findOne({ slug: org.slug, _id: { $ne: orgUid } }).select('_id').lean();
   if (other) return { ok: false, status: 409, code: 'SLUG_TAKEN', message: 'Another org has this slug.' };
   const before = await Org.findById(orgUid).select('_id').lean();
+  const set: Record<string, unknown> = { slug: org.slug, name: org.name, status: org.status, apps: org.apps, limits: org.limits, storage: org.storage };
+  if (org.logo) set.logo = org.logo;
   await Org.updateOne(
     { _id: orgUid },
-    { $set: { slug: org.slug, name: org.name, status: org.status, apps: org.apps, limits: org.limits, storage: org.storage } },
+    org.logo === null ? { $set: set, $unset: { logo: 1 } } : { $set: set },
     { upsert: true, runValidators: true },
   );
   return { ok: true, outcome: before ? 'updated' : 'created', los: org.status === 'active' && org.apps.los ? 'on' : 'off' };

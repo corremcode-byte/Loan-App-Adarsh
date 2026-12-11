@@ -273,7 +273,7 @@ function clearDraft(DRAFT_STORAGE_KEY: string): void {
  * `basePath` ('' for the home org, '/<slug>' for another) keeps the header
  * links and the thank-you page in that org's LOS.
  */
-export default function ApplyWizard({ orgSlug, orgName, basePath = '' }: { orgSlug?: string; orgName?: string; basePath?: string }) {
+export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }: { orgSlug?: string; orgName?: string; orgLogo?: string | null; basePath?: string }) {
   const draftKey = draftStorageKey(orgSlug);
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState<FormStep>('contact');
@@ -940,7 +940,7 @@ export default function ApplyWizard({ orgSlug, orgName, basePath = '' }: { orgSl
 
   return (
     <div className="min-h-screen bg-surface">
-      <SiteHeader variant="apply" orgName={orgName} basePath={basePath} />
+      <SiteHeader variant="apply" orgName={orgName} orgLogo={orgLogo} basePath={basePath} />
 
       <main className="max-w-4xl mx-auto px-4 py-8">
         {/* Progress Steps */}

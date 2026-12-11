@@ -7,10 +7,10 @@ import SiteHeader from '@/components/layout/SiteHeader';
 import { orgPath } from '@/lib/homeOrg';
 
 /** The EMI calculator page: the home org's at /emi-calculator, another org's at /<slug>/emi-calculator. */
-export default function EmiCalculatorContent({ orgName, basePath = '' }: { orgName?: string; basePath?: string }) {
+export default function EmiCalculatorContent({ orgName, orgLogo, basePath = '' }: { orgName?: string; orgLogo?: string | null; basePath?: string }) {
   return (
     <div className="min-h-screen bg-surface">
-      <SiteHeader orgName={orgName} basePath={basePath} />
+      <SiteHeader orgName={orgName} orgLogo={orgLogo} basePath={basePath} />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 md:py-12">
         <EMICalculator />

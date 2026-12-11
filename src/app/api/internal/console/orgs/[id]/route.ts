@@ -5,7 +5,8 @@ import { checkConsoleSignature, isOrgUid, parseConsoleOrg, upsertConsoleOrg } fr
  * PUT /api/internal/console/orgs/:id -- the Correm Console stores an org in
  * LOS (lib/consoleLink.ts). Signed by the Console; never called by a browser.
  */
-const MAX_BODY = 64 * 1024;
+// 512 KB: the org with its logo (lib/orgLogo.ts: max 200 KB, about 270 KB as base64).
+const MAX_BODY = 512 * 1024;
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const raw = await request.text();

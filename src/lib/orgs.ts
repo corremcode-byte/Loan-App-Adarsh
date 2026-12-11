@@ -16,6 +16,7 @@ import Org, { type IOrg } from '@/models/Org';
 
 import { CORREM_ORG_UID } from '@/lib/orgIds';
 import { homeOrgSlug } from '@/lib/homeOrg';
+import { orgLogoUrl } from '@/lib/orgLogo';
 
 export { CORREM_ORG_UID };
 // The Console's slug rule (3-40 characters, a-z 0-9 and single hyphens).
@@ -25,10 +26,12 @@ export interface OrgInfo {
   orgUid: string; slug: string; name: string; status: 'active' | 'disabled'; apps: IOrg['apps'];
   /** P8: the org's files storage (from the Console). */
   storage: { blocked: boolean; filesUsedBytes?: number; filesLimitBytes?: number };
+  /** The public URL of the org's logo (GET /api/org-logo/<slug>), or null when it has none. */
+  logoUrl: string | null;
 }
 
 const BUILT_IN_CORREM: OrgInfo = {
-  orgUid: CORREM_ORG_UID, slug: 'correm', name: 'Correm', status: 'active', apps: { los: true, crm: true, lms: true }, storage: { blocked: false },
+  orgUid: CORREM_ORG_UID, slug: 'correm', name: 'Correm', status: 'active', apps: { los: true, crm: true, lms: true }, storage: { blocked: false }, logoUrl: null,
 };
 
 /** The home org's slug (HOME_ORG_SLUG, else DEFAULT_ORG_SLUG, else "correm"): the org of the links without a slug. */
@@ -40,20 +43,24 @@ const toInfo = (o: IOrg): OrgInfo => ({
   orgUid: o._id, slug: o.slug, name: o.name, status: o.status,
   apps: { los: !!o.apps?.los, crm: !!o.apps?.crm, lms: !!o.apps?.lms },
   storage: { blocked: o.storage?.blocked === true, filesUsedBytes: o.storage?.filesUsedBytes, filesLimitBytes: o.storage?.filesLimitBytes },
+  logoUrl: orgLogoUrl(o.slug, o.logo?.sha256),
 });
+
+/** The org record without the logo's bytes (only GET /api/org-logo reads those). */
+const NO_LOGO_BYTES = { 'logo.data': 0 } as const;
 
 /** The org with this slug, or null. */
 export async function findOrgBySlug(slug: string): Promise<OrgInfo | null> {
   if (!isOrgSlug(slug)) return null;
   await dbConnect();
-  const org = await Org.findOne({ slug }).lean<IOrg>();
+  const org = await Org.findOne({ slug }, NO_LOGO_BYTES).lean<IOrg>();
   if (org) return toInfo(org);
   return slug === BUILT_IN_CORREM.slug ? BUILT_IN_CORREM : null;
 }
 
 export async function findOrgByUid(orgUid: string): Promise<OrgInfo | null> {
   await dbConnect();
-  const org = await Org.findById(orgUid).lean<IOrg>();
+  const org = await Org.findById(orgUid, NO_LOGO_BYTES).lean<IOrg>();
   if (org) return toInfo(org);
   return orgUid === CORREM_ORG_UID ? BUILT_IN_CORREM : null;
 }
