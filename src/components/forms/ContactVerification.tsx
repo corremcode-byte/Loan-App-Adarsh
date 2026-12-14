@@ -110,8 +110,8 @@ export default function ContactVerification({
   return (
     <Card className="max-w-md mx-auto">
       <div className="text-center mb-6">
-        <div className="w-16 h-16 bg-[#223265]/8 rounded-full flex items-center justify-center mx-auto mb-4">
-          <svg className="w-8 h-8 text-[#223265]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="w-16 h-16 bg-navy/8 rounded-full flex items-center justify-center mx-auto mb-4">
+          <svg className="w-8 h-8 text-navy" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
           </svg>
         </div>
@@ -173,7 +173,7 @@ export default function ContactVerification({
             Code sent to {email.trim()}
             <button
               onClick={() => { setStep('details'); setOtp(''); setErrors({}); setMessage(''); }}
-              className="text-[#223265] hover:text-[#31437F] hover:underline ml-2 font-medium transition-colors"
+              className="text-navy hover:text-navy-hover hover:underline ml-2 font-medium transition-colors"
             >
               Change
             </button>
@@ -198,7 +198,7 @@ export default function ContactVerification({
           </Button>
           <button
             onClick={sendCode}
-            className="w-full text-sm text-[#223265] hover:text-[#31437F] hover:underline font-medium transition-colors disabled:text-slate-400 disabled:no-underline"
+            className="w-full text-sm text-navy hover:text-navy-hover hover:underline font-medium transition-colors disabled:text-slate-400 disabled:no-underline"
             disabled={loading || resendIn > 0}
           >
             {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}

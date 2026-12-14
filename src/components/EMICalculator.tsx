@@ -100,7 +100,7 @@ export default function EMICalculator() {
                 value={loanAmount}
                 onChange={(e) => setLoanAmount(parseInt(e.target.value))}
                 aria-label="Loan amount slider"
-                className="w-full mt-3 h-1.5 bg-slate-200 rounded-full appearance-none cursor-pointer accent-[#223265]"
+                className="w-full mt-3 h-1.5 bg-slate-200 rounded-full appearance-none cursor-pointer accent-navy"
               />
               <div className="flex justify-between text-xs text-slate-400 mt-1">
                 <span>&#8377;10K</span>
@@ -134,7 +134,7 @@ export default function EMICalculator() {
                 value={interestRate}
                 onChange={(e) => setInterestRate(parseFloat(e.target.value))}
                 aria-label="Interest rate slider"
-                className="w-full mt-3 h-1.5 bg-slate-200 rounded-full appearance-none cursor-pointer accent-[#223265]"
+                className="w-full mt-3 h-1.5 bg-slate-200 rounded-full appearance-none cursor-pointer accent-navy"
               />
               <div className="flex justify-between text-xs text-slate-400 mt-1">
                 <span>1%</span>
@@ -218,7 +218,7 @@ export default function EMICalculator() {
                       <circle
                         cx="50" cy="50" r="40"
                         fill="none"
-                        stroke="#223265"
+                        stroke="var(--cu-blue)"
                         strokeWidth="18"
                         strokeDasharray={`${principalPercentage * 2.51} 251`}
                         strokeDashoffset="0"

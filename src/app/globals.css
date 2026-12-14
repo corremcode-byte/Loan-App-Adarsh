@@ -1,24 +1,28 @@
 @import "tailwindcss";
+/* Shared Correm UI tokens (same file in Console, CRM, LMS, LOS): brand blue / yellow, wordmark, scrollbars. */
+@import "./correm-ui-tokens.css";
 
 /* ─── Tailwind v4 design tokens ───────────────────────────────────────────── */
 /* These register as Tailwind utilities: bg-navy, text-navy, border-gold, etc. */
 @theme {
-  /* Brand palette */
-  --color-navy:          #223265;
+  /* Brand palette: navy = var(--cu-blue), gold = var(--cu-yellow) (correm-ui-tokens.css) */
+  --color-navy:          var(--cu-blue);
   --color-navy-dark:     #162247;
   --color-navy-hover:    #31437F;
-  --color-gold:          #F9BF4C;
+  --color-gold:          var(--cu-yellow);
   --color-gold-dark:     #E2A92A;
   --color-gold-light:    #FDE9B8;
+  /* The wordmark ("LOS"): navy, near-white in dark mode (correm-ui-tokens.css). */
+  --color-wordmark:      var(--cu-wordmark);
 
   /* Semantic surface / text */
   --color-surface:       #F8FAFC;
   --color-foreground:    #1E293B;
 
   /* Semantic aliases (used directly in components) */
-  --color-primary:       #223265;
+  --color-primary:       var(--cu-blue);
   --color-primary-hover: #31437F;
-  --color-accent:        #F9BF4C;
+  --color-accent:        var(--cu-yellow);
   --color-accent-hover:  #E2A92A;
 
   /* Font */
@@ -30,10 +34,10 @@
 :root {
   --background: #F8FAFC;
   --foreground: #1E293B;
-  --navy:       #223265;
+  --navy:       var(--cu-blue);
   --navy-dark:  #162247;
   --navy-hover: #31437F;
-  --gold:       #F9BF4C;
+  --gold:       var(--cu-yellow);
   --gold-dark:  #E2A92A;
   --gold-light: #FDE9B8;
 }
@@ -46,24 +50,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ─── Custom scrollbar ────────────────────────────────────────────────────── */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: #f1f5f9;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #94a3b8;
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #64748b;
-}
+/* ─── Scrollbars: from correm-ui-tokens.css (thin, the same in all four apps) ── */
 
 /* ─── Form focus ──────────────────────────────────────────────────────────── */
 input:focus,

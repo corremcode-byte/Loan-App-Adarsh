@@ -30,8 +30,8 @@ export default async function ThankYouPage({ searchParams }: { searchParams: Pro
           </p>
 
           {/* Next Steps */}
-          <div className="bg-[#223265]/5 rounded-xl p-6 mb-8 text-left border border-[#223265]/8">
-            <h3 className="font-semibold text-[#223265] mb-4 text-sm uppercase tracking-wide">What happens next?</h3>
+          <div className="bg-navy/5 rounded-xl p-6 mb-8 text-left border border-navy/8">
+            <h3 className="font-semibold text-navy mb-4 text-sm uppercase tracking-wide">What happens next?</h3>
             <ul className="space-y-4">
               {[
                 {
@@ -48,7 +48,7 @@ export default async function ThankYouPage({ searchParams }: { searchParams: Pro
                 },
               ].map((item, i) => (
                 <li key={i} className="flex items-start gap-4">
-                  <div className="w-7 h-7 bg-[#223265] text-white rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
+                  <div className="w-7 h-7 bg-navy text-white rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
                     {i + 1}
                   </div>
                   <div>
