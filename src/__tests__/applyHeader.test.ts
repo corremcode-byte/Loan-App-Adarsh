@@ -62,16 +62,16 @@ describe('LOS version under the wordmark (like the LMS)', () => {
     expect(nextConfig.env?.NEXT_PUBLIC_APP_VERSION).toBe(pkg.version);
   });
 
-  it('APP_VERSION reads NEXT_PUBLIC_APP_VERSION, "dev" when unset', () => {
+  it('APP_VERSION reads NEXT_PUBLIC_APP_VERSION, "dev" when unset', async () => {
     const prev = process.env.NEXT_PUBLIC_APP_VERSION;
     try {
-      jest.isolateModules(() => {
+      await jest.isolateModulesAsync(async () => {
         process.env.NEXT_PUBLIC_APP_VERSION = '9.8.7';
-        expect(require('@/lib/version').APP_VERSION).toBe('9.8.7');
+        expect((await import('@/lib/version')).APP_VERSION).toBe('9.8.7');
       });
-      jest.isolateModules(() => {
+      await jest.isolateModulesAsync(async () => {
         delete process.env.NEXT_PUBLIC_APP_VERSION;
-        expect(require('@/lib/version').APP_VERSION).toBe('dev');
+        expect((await import('@/lib/version')).APP_VERSION).toBe('dev');
       });
     } finally {
       if (prev === undefined) delete process.env.NEXT_PUBLIC_APP_VERSION;
