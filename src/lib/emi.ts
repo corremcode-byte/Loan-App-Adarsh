@@ -158,17 +158,6 @@ export function getFrequencyLabel(frequency: Frequency): string {
 }
 
 /**
- * Format currency for Indian Rupees
- */
-export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
-/**
  * Format number with Indian number system
  */
 export function formatNumber(num: number): string {

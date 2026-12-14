@@ -1,4 +1,5 @@
 import { ApplicationFormData } from '@/types';
+import { formatINR } from '@/lib/money';
 
 // ─── Slab ladders ────────────────────────────────────────────────────────────
 
@@ -47,7 +48,7 @@ export interface SlabRecommendationResult {
  * Indian locale formatter:
  *   ≥ 1,00,00,000 → "₹X.XX Cr"
  *   ≥ 1,00,000    → "₹X.X L"
- *   else           → "₹X" (en-IN)
+ *   else           → "₹X" (formatINR, en-IN)
  */
 export function formatSlabAmount(amount: number): string {
   if (amount >= 10000000) {
@@ -56,7 +57,7 @@ export function formatSlabAmount(amount: number): string {
   if (amount >= 100000) {
     return `₹${(amount / 100000).toFixed(1)} L`;
   }
-  return `₹${amount.toLocaleString('en-IN')}`;
+  return formatINR(amount);
 }
 
 function getCibilCeiling(cibilScore: number): { ceiling: number; reason: string } {
@@ -158,13 +159,13 @@ export function recommendLoanSlab(
   let foirReason: string;
   if (headroomEMI <= 0) {
     foirDerivedMax = 0;
-    foirReason = `No EMI headroom: existing EMIs (₹${existingEMISum.toLocaleString('en-IN')}) already consume ≥${foirLimit * 100}% of income.`;
+    foirReason = `No EMI headroom: existing EMIs (${formatINR(existingEMISum)}) already consume ≥${foirLimit * 100}% of income.`;
   } else {
     // Principal from EMI using reducing-balance formula, r = 14% p.a.
     const r = 0.14 / 12;
     const n = data.preferredTenure;
     foirDerivedMax = headroomEMI * ((1 - Math.pow(1 + r, -n)) / r);
-    foirReason = `${foirLimit * 100}% FOIR limit gives EMI headroom ₹${Math.round(headroomEMI).toLocaleString('en-IN')}/mo → principal ${formatSlabAmount(Math.round(foirDerivedMax))}.`;
+    foirReason = `${foirLimit * 100}% FOIR limit gives EMI headroom ${formatINR(Math.round(headroomEMI))}/mo → principal ${formatSlabAmount(Math.round(foirDerivedMax))}.`;
   }
 
   // 1b. LTI

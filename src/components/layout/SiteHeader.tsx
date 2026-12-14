@@ -14,7 +14,7 @@ interface SiteHeaderProps {
   variant?: 'public' | 'apply';
   sticky?: boolean;
   /**
-   * The lender org whose LOS is open, shown as "LoanEase | <name>" so the
+   * The lender org whose LOS is open, shown as "LOS | <name>" so the
    * borrower sees which company they apply to. Absent = no name (as before).
    */
   orgName?: string;
@@ -25,7 +25,7 @@ interface SiteHeaderProps {
 }
 
 /**
- * "| <logo> <org name>" after the LoanEase logo. Long names are cut with an ellipsis (mobile); the full name is in
+ * "| <logo> <org name>" after the LOS logo. Long names are cut with an ellipsis (mobile); the full name is in
  * the tooltip. No name = nothing (not even the logo).
  */
 function OrgName({ name, logo }: { name?: string; logo?: string | null }) {
@@ -70,8 +70,8 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName,
       <header className={`bg-white/95 backdrop-blur-sm border-b border-slate-100 shadow-sm ${positionClass}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <Link href={home} aria-label="LoanEase home" className="shrink-0">
-              <Logo />
+            <Link href={home} aria-label="LOS home" className="shrink-0">
+              <Logo showVersion />
             </Link>
             <OrgName name={orgName} logo={orgLogo} />
           </div>
@@ -94,8 +94,8 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName,
 
           {/* Left zone — logo, flex-1 keeps center nav truly centered */}
           <div className="flex-1 min-w-0 flex items-center gap-3">
-            <Link href={home} aria-label="LoanEase home" className="shrink-0">
-              <Logo />
+            <Link href={home} aria-label="LOS home" className="shrink-0">
+              <Logo showVersion />
             </Link>
             <OrgName name={orgName} logo={orgLogo} />
           </div>

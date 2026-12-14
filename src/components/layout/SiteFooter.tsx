@@ -46,7 +46,7 @@ export default function SiteFooter({ basePath = '' }: { basePath?: string }) {
         {/* Divider + copyright */}
         <div className="border-t border-white/[0.08] mt-10 pt-6">
           <p className="text-xs text-slate-500">
-            &copy; {new Date().getFullYear()} LoanEase. All rights reserved.
+            &copy; {new Date().getFullYear()} LOS. All rights reserved.
           </p>
         </div>
 

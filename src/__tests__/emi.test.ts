@@ -1,4 +1,5 @@
-import { calculateEMI, formatCurrency, formatNumber } from '../lib/emi';
+import { calculateEMI, formatNumber } from '../lib/emi';
+import { formatINR as formatCurrency } from '../lib/money';
 
 describe('calculateEMI', () => {
   // ── Existing tests (preserved, not weakened) ──────────────────────────────
@@ -207,7 +208,7 @@ describe('calculateEMI', () => {
   });
 });
 
-// ── formatCurrency ──────────────────────────────────────────────────────────
+// ── formatCurrency (lib/money.ts formatINR) ─────────────────────────────────
 
 describe('formatCurrency', () => {
   it('formats ₹5L in Indian notation', () => {

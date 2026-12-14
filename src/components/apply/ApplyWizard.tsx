@@ -17,6 +17,7 @@ import EligibilityResult from '@/components/EligibilityResult';
 import { ApplicationFormData, Collateral, ExistingLoan, EligibilityResult as EligibilityResultType, FormStep } from '@/types';
 import { recommendLoanSlab, formatSlabAmount, SlabRecommendationResult } from '@/lib/loanSlabRecommendation';
 import { validateFormStep } from '@/lib/formValidation';
+import { formatINR } from '@/lib/money';
 import { validateGSTIN } from '@/lib/gstinValidation';
 import {
   SIGNATURE_BYTES, allowedDocumentKinds, checkDocumentFile, checkDocumentSet, type DocumentKind,
@@ -694,8 +695,8 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
                 {slabRecommendation && slabRecommendation.recommendedSlab < slabRecommendation.requestedAmount && (
                   <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-5">
                     <div className="flex items-start gap-3">
-                      <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#F9BF4C]">
-                        <svg className="h-5 w-5 text-[#162247]" fill="currentColor" viewBox="0 0 20 20">
+                      <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gold">
+                        <svg className="h-5 w-5 text-navy-dark" fill="currentColor" viewBox="0 0 20 20">
                           <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
                         </svg>
                       </div>
@@ -789,7 +790,7 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
                   </div>
                   {loading && (
                     <p className="text-sm text-slate-500 flex items-center gap-2">
-                      <svg className="animate-spin h-3.5 w-3.5 text-[#223265]" fill="none" viewBox="0 0 24 24">
+                      <svg className="animate-spin h-3.5 w-3.5 text-navy" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                       </svg>
@@ -806,7 +807,7 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
                 <div className="space-y-6">
                   {/* Personal Info Summary */}
                   <div className="border-b border-slate-100 pb-5">
-                    <h3 className="text-sm font-semibold text-[#223265] uppercase tracking-wide mb-3">
+                    <h3 className="text-sm font-semibold text-navy uppercase tracking-wide mb-3">
                       Personal Information
                     </h3>
                     <div className="grid grid-cols-2 gap-3 text-sm">
@@ -831,7 +832,7 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
 
                   {/* Financial Info Summary */}
                   <div className="border-b border-slate-100 pb-5">
-                    <h3 className="text-sm font-semibold text-[#223265] uppercase tracking-wide mb-3">
+                    <h3 className="text-sm font-semibold text-navy uppercase tracking-wide mb-3">
                       Financial Information
                     </h3>
                     <div className="grid grid-cols-2 gap-3 text-sm">
@@ -841,7 +842,7 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
                       </div>
                       <div className="min-w-0">
                         <span className="text-slate-400">Monthly Income</span>
-                        <p className="font-medium text-[#1E293B] break-all">₹{formData.monthlyIncome.toLocaleString('en-IN')}</p>
+                        <p className="font-medium text-[#1E293B] break-all">{formatINR(formData.monthlyIncome)}</p>
                       </div>
                       <div className="min-w-0">
                         <span className="text-slate-400">Experience</span>
@@ -855,8 +856,8 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
                   </div>
 
                   {/* Loan Info Summary */}
-                  <div className="bg-[#223265]/5 rounded-xl p-5">
-                    <h3 className="text-sm font-semibold text-[#223265] uppercase tracking-wide mb-3">
+                  <div className="bg-navy/5 rounded-xl p-5">
+                    <h3 className="text-sm font-semibold text-navy uppercase tracking-wide mb-3">
                       Loan Details
                     </h3>
                     <div className="grid grid-cols-2 gap-3 text-sm">
@@ -866,7 +867,7 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
                       </div>
                       <div className="min-w-0">
                         <span className="text-slate-400">Amount</span>
-                        <p className="font-semibold text-[#223265] break-all">₹{formData.loanAmount.toLocaleString('en-IN')}</p>
+                        <p className="font-semibold text-navy break-all">{formatINR(formData.loanAmount)}</p>
                       </div>
                       <div className="min-w-0">
                         <span className="text-slate-400">Purpose</span>
@@ -882,7 +883,7 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
                       </div>
                       <div className="min-w-0">
                         <span className="text-slate-400">Expected EMI</span>
-                        <p className="font-semibold text-[#223265] break-all">₹{formData.expectedEMI.toLocaleString('en-IN')}</p>
+                        <p className="font-semibold text-navy break-all">{formatINR(formData.expectedEMI)}</p>
                       </div>
                     </div>
                   </div>
@@ -890,7 +891,7 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
                   {/* Collateral Summary (secured loans only) */}
                   {formData.loanType === 'secured' && formData.collateral && (
                     <div className="rounded-xl p-5 border border-slate-200">
-                      <h3 className="text-sm font-semibold text-[#223265] uppercase tracking-wide mb-3">
+                      <h3 className="text-sm font-semibold text-navy uppercase tracking-wide mb-3">
                         Collateral Details
                       </h3>
                       <div className="grid grid-cols-2 gap-3 text-sm">
@@ -900,7 +901,7 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
                         </div>
                         <div className="min-w-0">
                           <span className="text-slate-400">Estimated Value</span>
-                          <p className="font-medium text-[#1E293B] break-all">₹{formData.collateral.estimatedValue.toLocaleString('en-IN')}</p>
+                          <p className="font-medium text-[#1E293B] break-all">{formatINR(formData.collateral.estimatedValue)}</p>
                         </div>
                         <div className="min-w-0">
                           <span className="text-slate-400">Ownership</span>
