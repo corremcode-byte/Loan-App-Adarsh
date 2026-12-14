@@ -63,7 +63,7 @@ export default async function ThankYouPage({ searchParams }: { searchParams: Pro
           {/* Contact */}
           <div className="text-xs text-slate-400 mb-8">
             <p>For queries, reach us at</p>
-            <p className="font-medium text-slate-600 mt-0.5">support@loanease.com</p>
+            <p className="font-medium text-slate-600 mt-0.5">support@corremadvisory.com</p>
           </div>
 
           {/* Action Buttons */}
