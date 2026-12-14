@@ -17,6 +17,7 @@ import EligibilityResult from '@/components/EligibilityResult';
 import { ApplicationFormData, Collateral, ExistingLoan, EligibilityResult as EligibilityResultType, FormStep } from '@/types';
 import { recommendLoanSlab, formatSlabAmount, SlabRecommendationResult } from '@/lib/loanSlabRecommendation';
 import { validateFormStep } from '@/lib/formValidation';
+import { formatINR } from '@/lib/money';
 import { validateGSTIN } from '@/lib/gstinValidation';
 import {
   SIGNATURE_BYTES, allowedDocumentKinds, checkDocumentFile, checkDocumentSet, type DocumentKind,
@@ -841,7 +842,7 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
                       </div>
                       <div className="min-w-0">
                         <span className="text-slate-400">Monthly Income</span>
-                        <p className="font-medium text-[#1E293B] break-all">₹{formData.monthlyIncome.toLocaleString('en-IN')}</p>
+                        <p className="font-medium text-[#1E293B] break-all">{formatINR(formData.monthlyIncome)}</p>
                       </div>
                       <div className="min-w-0">
                         <span className="text-slate-400">Experience</span>
@@ -866,7 +867,7 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
                       </div>
                       <div className="min-w-0">
                         <span className="text-slate-400">Amount</span>
-                        <p className="font-semibold text-navy break-all">₹{formData.loanAmount.toLocaleString('en-IN')}</p>
+                        <p className="font-semibold text-navy break-all">{formatINR(formData.loanAmount)}</p>
                       </div>
                       <div className="min-w-0">
                         <span className="text-slate-400">Purpose</span>
@@ -882,7 +883,7 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
                       </div>
                       <div className="min-w-0">
                         <span className="text-slate-400">Expected EMI</span>
-                        <p className="font-semibold text-navy break-all">₹{formData.expectedEMI.toLocaleString('en-IN')}</p>
+                        <p className="font-semibold text-navy break-all">{formatINR(formData.expectedEMI)}</p>
                       </div>
                     </div>
                   </div>
@@ -900,7 +901,7 @@ export default function ApplyWizard({ orgSlug, orgName, orgLogo, basePath = '' }
                         </div>
                         <div className="min-w-0">
                           <span className="text-slate-400">Estimated Value</span>
-                          <p className="font-medium text-[#1E293B] break-all">₹{formData.collateral.estimatedValue.toLocaleString('en-IN')}</p>
+                          <p className="font-medium text-[#1E293B] break-all">{formatINR(formData.collateral.estimatedValue)}</p>
                         </div>
                         <div className="min-w-0">
                           <span className="text-slate-400">Ownership</span>

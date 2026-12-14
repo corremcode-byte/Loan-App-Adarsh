@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import { CardTitle, CardDescription } from '@/components/ui/Card';
-import { calculateEMI, formatCurrency, Frequency } from '@/lib/emi';
+import { calculateEMI, Frequency } from '@/lib/emi';
+import { formatINR } from '@/lib/money';
 
 interface LoanDetailsProps {
   data: {
@@ -210,26 +211,26 @@ export default function LoanDetails({
               <div className="bg-white rounded-lg p-4 text-center min-w-0 overflow-hidden">
                 <p className="text-sm text-gray-500">EMI Amount</p>
                 <p className="text-xl font-bold text-blue-600 break-all">
-                  {formatCurrency(emiResult.emi)}
+                  {formatINR(emiResult.emi)}
                 </p>
                 <p className="text-xs text-gray-400 capitalize">{frequency}</p>
               </div>
               <div className="bg-white rounded-lg p-4 text-center min-w-0 overflow-hidden">
                 <p className="text-sm text-gray-500">Total Payment</p>
                 <p className="text-xl font-bold text-gray-900 break-all">
-                  {formatCurrency(emiResult.totalPayment)}
+                  {formatINR(emiResult.totalPayment)}
                 </p>
               </div>
               <div className="bg-white rounded-lg p-4 text-center min-w-0 overflow-hidden">
                 <p className="text-sm text-gray-500">Principal</p>
                 <p className="text-lg font-semibold text-gray-700 break-all">
-                  {formatCurrency(data.loanAmount)}
+                  {formatINR(data.loanAmount)}
                 </p>
               </div>
               <div className="bg-white rounded-lg p-4 text-center min-w-0 overflow-hidden">
                 <p className="text-sm text-gray-500">Total Interest</p>
                 <p className="text-lg font-semibold text-orange-600 break-all">
-                  {formatCurrency(emiResult.totalInterest)}
+                  {formatINR(emiResult.totalInterest)}
                 </p>
               </div>
             </div>

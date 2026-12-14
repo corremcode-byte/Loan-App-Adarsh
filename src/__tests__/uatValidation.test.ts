@@ -37,7 +37,6 @@ jest.mock('@/lib/emi', () => ({
   __esModule: true,
   calculateEMI: jest.fn().mockReturnValue({ emi: 11122, totalPayment: 0, totalInterest: 0 }),
   toMonthlyEMI: jest.fn().mockReturnValue(0),
-  formatCurrency: jest.fn().mockReturnValue(''),
 }));
 
 // GridFS is not involved here (no database): the documents are only checked, then "stored" by this stand-in.

@@ -5,7 +5,8 @@ import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import { CardTitle, CardDescription } from '@/components/ui/Card';
 import { ExistingLoan } from '@/types';
-import { formatCurrency, toMonthlyEMI } from '@/lib/emi';
+import { toMonthlyEMI } from '@/lib/emi';
+import { formatINR } from '@/lib/money';
 import { validateGSTIN } from '@/lib/gstinValidation';
 import { MAX_OUTSTANDING_AMOUNT } from '@/lib/formValidation';
 
@@ -611,7 +612,7 @@ export default function FinancialDetails({
                     Total Monthly EMI Obligation
                   </span>
                   <span className="font-semibold text-blue-800">
-                    {formatCurrency(totalEMI)}
+                    {formatINR(totalEMI)}
                   </span>
                 </div>
               )}
