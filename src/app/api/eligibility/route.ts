@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { formatINR } from '@/lib/money';
 import { calculateEligibility } from '@/lib/eligibility';
 import { ApplicationFormData } from '@/types';
 import { validateDOB } from '@/lib/dobValidation';
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
     const minAmount = data.loanType === 'secured' ? 100000 : 50000;
     if (data.loanAmount < minAmount) {
       return NextResponse.json(
-        { error: `Minimum loan amount for ${data.loanType} loans is ₹${minAmount.toLocaleString('en-IN')}` },
+        { error: `Minimum loan amount for ${data.loanType} loans is ${formatINR(minAmount)}` },
         { status: 400 }
       );
     }

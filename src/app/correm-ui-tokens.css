@@ -1,0 +1,237 @@
+/*
+ * Correm UI tokens v1.3 (14 Dec 2026; v1.1 = thin macOS-style scrollbars, v1.2 = collapsed sidebar "icon rail",
+ * v1.3 = ONE brand blue + yellow for all four apps, taken from the Console: --cu-blue / --cu-yellow).
+ * The SAME file, byte for byte, in Correm Console, Lender CRM, LMS and LOS:
+ *   Console  src/app/correm-ui-tokens.css
+ *   CRM      frontend/src/styles/correm-ui-tokens.css
+ *   LMS      frontend/styles/correm-ui-tokens.css
+ *   LOS      src/app/correm-ui-tokens.css
+ * Source copy: deploy-today/correm-ui-tokens.css. Master look = LMS (deploy-today/LMS_UI_GUIDE.md).
+ * Change a value here and copy the file to all four apps together; each app's Tailwind config / CSS reads these.
+ * Brand colours: use var(--cu-blue) / var(--cu-yellow) (or the app's Tailwind alias for them) for every brand
+ * blue / yellow (wordmark, logo, primary button, brand accents); never a hard-coded hex or a Tailwind blue-900 / yellow-500.
+ * Dark mode: the `dark` class on <html> (all four apps toggle it the same way).
+ */
+:root {
+  /* Type: Inter, 14 px body. */
+  --cu-font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --cu-text-version: 0.625rem;  /* 10 px: version under the wordmark */
+  --cu-text-label: 0.6875rem;   /* 11 px: sidebar section labels (uppercase, tracking-wider, semibold) */
+  --cu-text-xs: 0.75rem;        /* 12 px: hints, badges, table header */
+  --cu-text-sm: 0.875rem;       /* 14 px: body, menu items, inputs, buttons, table cells */
+  --cu-text-base: 1rem;         /* 16 px: wordmark (mobile) */
+  --cu-text-lg: 1.125rem;       /* 18 px: wordmark (desktop) */
+  --cu-text-xl: 1.25rem;        /* 20 px: page title (semibold) */
+  --cu-weight-normal: 400;
+  --cu-weight-medium: 500;      /* nav items, buttons, labels */
+  --cu-weight-semibold: 600;    /* titles, section labels, table header */
+  --cu-weight-bold: 700;        /* wordmark */
+
+  /* Shell sizes. */
+  --cu-topbar-h: 4rem;          /* 64 px */
+  --cu-sidebar-w: 16rem;        /* 256 px, desktop from 816 px */
+  --cu-drawer-w: 18rem;         /* 288 px, mobile drawer (max 85vw) */
+  --cu-rail-w: 4.5rem;          /* 72 px, desktop sidebar collapsed by the hamburger (icons only) */
+  --cu-nav-item-h: 2.25rem;     /* 36 px, px-3, gap 12 px, icon 17 px in a 20 px box */
+  --cu-icon-button: 2.25rem;    /* ☰ and bell: 36 px square, radius 8 px */
+  --cu-control-h: 2.5rem;       /* 40 px inputs and md buttons */
+  --cu-control-h-sm: 2rem;      /* 32 px sm buttons */
+  --cu-avatar: 2.25rem;         /* 36 px profile avatar */
+
+  /* Radius. */
+  --cu-radius-sm: 0.375rem;     /* 6 px: buttons, inputs, nav items */
+  --cu-radius: 0.5rem;          /* 8 px: cards, tables, menus, icon buttons */
+  --cu-radius-lg: 0.75rem;      /* 12 px: profile card, profile menu */
+  --cu-radius-full: 9999px;     /* badges, avatars */
+
+  /* Shadows. */
+  --cu-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --cu-shadow-popover: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --cu-shadow-modal: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+
+  /* Motion. */
+  --cu-duration: 150ms;
+  --cu-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Brand (v1.3): the Console's blue and yellow, the same in all four apps. */
+  --cu-blue: #223265;           /* Correm navy (Console logo / primary) */
+  --cu-yellow: #febd38;         /* Correm logo yellow */
+
+  /* Colours, light. */
+  --cu-brand: var(--cu-blue);   /* primary buttons */
+  --cu-brand-hover: #1c2a54;
+  --cu-wordmark: var(--cu-blue);          /* "Correm" / "Lender", and the one-word "LMS" / "LOS" */
+  --cu-wordmark-accent: var(--cu-yellow); /* second word: "Console" / "CRM" */
+  --cu-accent: #2563eb;         /* active nav text, links, focus */
+  --cu-accent-soft: #eff6ff;    /* active / hover nav background */
+  --cu-page: #f9fafb;           /* content background */
+  --cu-surface: #ffffff;        /* topbar, sidebar, cards, menus */
+  --cu-raised: #f8fafc;
+  --cu-hover: #f1f5f9;          /* icon-button hover, profile card */
+  --cu-border: #e2e8f0;
+  --cu-border-strong: #cbd5e1;  /* input / secondary button border */
+  --cu-text: #0f172a;
+  --cu-text-body: #374151;      /* nav items */
+  --cu-text-muted: #64748b;     /* breadcrumb, descriptions */
+  --cu-text-faint: #94a3b8;     /* version, section labels, icons */
+  --cu-table-head-from: #dbeafe;
+  --cu-table-head-to: #bfdbfe;
+  --cu-table-head-text: #1e3a8a;
+  --cu-success: #16a34a;
+  --cu-danger: #dc2626;
+}
+
+html.dark {
+  /* Dark = black + grey; Correm yellow marks the active item; solid buttons stay navy. */
+  --cu-brand: #2b3f78;
+  --cu-brand-hover: #34508f;
+  --cu-wordmark: #f4f4f5;
+  --cu-accent: #febd38;
+  --cu-accent-soft: rgb(254 189 56 / 0.1);
+  --cu-page: #232326;
+  --cu-surface: #1c1c1e;
+  --cu-raised: #232326;
+  --cu-hover: #2a2a2d;
+  --cu-border: #2f2f33;
+  --cu-border-strong: #3f3f45;
+  --cu-text: #f4f4f5;
+  --cu-text-body: #e4e4e7;
+  --cu-text-muted: #a1a1aa;
+  --cu-text-faint: #8a8a92;
+  --cu-table-head-from: #2a2a2d;
+  --cu-table-head-to: #2a2a2d;
+  --cu-table-head-text: #f4f4f5;
+  --cu-success: #22c55e;
+  --cu-danger: #f87171;
+}
+
+/*
+ * Scrollbars, all four apps: thin macOS style. 8 px gutter, a 4 px rounded translucent thumb (the 2 px transparent
+ * border is clipped), no track, no arrow buttons; the thumb darkens on hover.
+ * Chromium ignores ::-webkit-scrollbar once scrollbar-width / scrollbar-color are set, so those two are used ONLY
+ * where the webkit pseudo-elements don't exist (Firefox). Don't set them anywhere else in the apps.
+ */
+:root {
+  --cu-scrollbar-thumb: rgb(0 0 0 / 0.22);
+  --cu-scrollbar-thumb-hover: rgb(0 0 0 / 0.4);
+}
+html.dark {
+  --cu-scrollbar-thumb: rgb(255 255 255 / 0.2);
+  --cu-scrollbar-thumb-hover: rgb(255 255 255 / 0.38);
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+  background: transparent;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  border: 2px solid transparent;
+  border-radius: 9999px;
+  background-color: var(--cu-scrollbar-thumb);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--cu-scrollbar-thumb-hover);
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--cu-scrollbar-thumb) transparent;
+  }
+}
+
+/*
+ * Collapsed desktop sidebar = "icon rail", all four apps that have a sidebar (v1.2). The hamburger does not hide the sidebar any more:
+ * the same <aside> gets the `cu-rail` class (instead of its w-64 width and overflow-hidden) and these rules narrow it.
+ * The look stays the sidebar's own (colours, icons, active highlight); the apps only mark parts with data-rail:
+ *   item    a nav link / button (or the company line): icon centred; its text is the hover tooltip (.cu-rail-tip)
+ *   hide    text inside an item / the profile card: hidden on screen, still read by screen readers
+ *   section a section heading (CORE, OPERATIONS…): becomes a short line; the first one is dropped
+ *   sub     a nested list (LMS Stakeholder Panel): no indent
+ *   scroll  the nav's scrolling box: room for the scrollbar on both sides, so the icons stay centred
+ *   footer  the box around the profile card; profile = the card itself (only the avatar shows)
+ *   menu    the profile menu: opens upward at full menu width, not at the rail's width
+ * The mobile drawer never gets `cu-rail`.
+ */
+.cu-rail {
+  width: var(--cu-rail-w);
+}
+.cu-rail [data-rail="hide"],
+.cu-rail [data-rail="section"] > * {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.cu-rail [data-rail="item"] {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+  gap: 0;
+}
+.cu-rail [data-rail="section"] {
+  padding: 0.25rem 0.5rem;
+}
+.cu-rail [data-rail="section"]:first-child {
+  display: none;
+}
+.cu-rail [data-rail="section"]::before {
+  content: "";
+  display: block;
+  height: 1px;
+  background: var(--cu-border);
+}
+.cu-rail [data-rail="sub"] {
+  margin-left: 0;
+}
+.cu-rail [data-rail="scroll"] {
+  scrollbar-gutter: stable both-edges;
+}
+.cu-rail [data-rail="scroll"] > * {
+  padding-left: 0.5rem;   /* 8 + 8 px gutters + 8 + 8 px = 40 px items, like the company line and the resources */
+  padding-right: 0.5rem;
+}
+.cu-rail [data-rail="footer"] {
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+.cu-rail [data-rail="profile"] {
+  justify-content: center;
+  gap: 0;
+}
+.cu-rail [data-rail="menu"] {
+  right: auto;
+  width: 18rem;
+}
+.cu-rail-tip {
+  position: fixed;
+  z-index: 60;
+  transform: translateY(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--cu-border);
+  border-radius: var(--cu-radius-sm);
+  background: var(--cu-surface);
+  color: var(--cu-text);
+  box-shadow: var(--cu-shadow-popover);
+  font-family: var(--cu-font-sans);
+  font-size: var(--cu-text-xs);
+  font-weight: var(--cu-weight-medium);
+  line-height: 1rem;
+}

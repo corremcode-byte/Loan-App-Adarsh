@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { IndianRupee } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import SiteHeader from '@/components/layout/SiteHeader';
 import SiteFooter from '@/components/layout/SiteFooter';
@@ -90,7 +91,7 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
                 ),
                 title: 'Quick Processing',
                 desc: 'Instant eligibility check and fast loan approval from start to finish.',
-                topBorderColor: '#223265',
+                topBorderColor: 'var(--cu-blue)',
                 iconBg: 'bg-navy/8 group-hover:bg-navy/[0.12]',
                 iconColor: 'text-navy',
               },
@@ -103,8 +104,8 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
                 ),
                 title: 'Secured & Unsecured',
                 desc: 'Choose from secured loans with collateral or flexible personal loans.',
-                topBorderColor: '#F9BF4C',
-                iconBg: 'bg-[#FDE9B8] group-hover:bg-[#FDDEA0]',
+                topBorderColor: 'var(--cu-yellow)',
+                iconBg: 'bg-gold-light group-hover:bg-[#FDDEA0]',
                 iconColor: 'text-[#92600A]',
               },
               {
@@ -170,14 +171,13 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
                   'Tenure up to 20 years',
                 ],
                 note: 'Requires collateral like property, vehicle, or gold.',
-                leftBorderColor: '#223265',
+                leftBorderColor: 'var(--cu-blue)',
                 iconBg: 'bg-navy/8',
                 iconColor: 'text-navy',
                 iconHoverBg: 'group-hover:bg-navy/[0.13]',
               },
               {
-                iconPath:
-                  'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+                iconPath: null, // the rupee icon (lucide IndianRupee)
                 title: 'Unsecured Loan',
                 features: [
                   'No collateral needed',
@@ -185,8 +185,8 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
                   'Loans up to ₹40 Lakhs',
                 ],
                 note: 'Personal loans based on income and credit profile.',
-                leftBorderColor: '#F9BF4C',
-                iconBg: 'bg-[#FDE9B8]',
+                leftBorderColor: 'var(--cu-yellow)',
+                iconBg: 'bg-gold-light',
                 iconColor: 'text-[#92600A]',
                 iconHoverBg: 'group-hover:bg-[#FDDEA0]',
               },
@@ -201,20 +201,24 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
                   <div
                     className={`w-12 h-12 ${loan.iconBg} rounded-xl flex items-center justify-center flex-shrink-0 ${loan.iconHoverBg} transition-colors duration-200`}
                   >
-                    <svg
-                      className={`w-6 h-6 ${loan.iconColor}`}
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={1.75}
-                        d={loan.iconPath}
-                      />
-                    </svg>
+                    {loan.iconPath ? (
+                      <svg
+                        className={`w-6 h-6 ${loan.iconColor}`}
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={1.75}
+                          d={loan.iconPath}
+                        />
+                      </svg>
+                    ) : (
+                      <IndianRupee className={`w-6 h-6 ${loan.iconColor}`} strokeWidth={1.75} aria-hidden="true" />
+                    )}
                   </div>
                   <h3 className="text-lg font-bold text-foreground">{loan.title}</h3>
                 </div>

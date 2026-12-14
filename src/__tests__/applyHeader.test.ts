@@ -1,5 +1,5 @@
 /**
- * LOS header (multi-org): "LoanEase | <org name>" on the home org's pages and
+ * LOS header (multi-org): "LOS | <org name>" on the home org's pages and
  * on /<slug>; every link stays in that org's LOS (basePath).
  */
 import { createElement } from 'react';
@@ -14,9 +14,11 @@ const render = (props: Parameters<typeof SiteHeader>[0]) => renderToStaticMarkup
 const hrefs = (html: string) => Array.from(html.matchAll(/href="([^"]*)"/g), (m) => m[1]);
 
 describe('header shows the lender org', () => {
-  it.each(['public', 'apply'] as const)('%s header: "LoanEase" and the org name', (variant) => {
+  it.each(['public', 'apply'] as const)('%s header: "LOS" and the org name', (variant) => {
     const html = render({ variant, orgName: 'Correm Advisory India Pvt. Ltd.' });
-    expect(html).toContain('LoanEase');
+    expect(html).toContain('>LOS</span>');
+    expect(html).toContain('aria-label="LOS home"');
+    expect(html).not.toMatch(/Loan ?Ease/i);
     expect(html).toContain('data-testid="header-org-name"');
     expect(html).toContain('Correm Advisory India Pvt. Ltd.');
   });
@@ -31,8 +33,49 @@ describe('header shows the lender org', () => {
   it.each(['public', 'apply'] as const)('%s header without an org name: no name block (as before)', (variant) => {
     for (const orgName of [undefined, '', '   ']) {
       const html = render({ variant, orgName });
-      expect(html).toContain('LoanEase');
+      expect(html).toContain('>LOS</span>');
       expect(html).not.toContain('header-org-name');
+    }
+  });
+});
+
+describe('LOS version under the wordmark (like the LMS)', () => {
+  it.each(['public', 'apply'] as const)('%s header shows v<version> with data-testid="app-version"', (variant) => {
+    const html = render({ variant, orgName: 'Correm' });
+    expect(html).toMatch(
+      /<span class="mt-0\.5 text-\[10px\] leading-none font-normal text-slate-400 tracking-wide" data-testid="app-version" title="Version [^"]+">v[^<]+<\/span>/,
+    );
+    // The wordmark itself is the one-word "LOS" in the --cu-wordmark colour.
+    expect(html).toMatch(/class="[^"]*\btext-wordmark\b[^"]*">LOS<\/span>/);
+  });
+
+  it('the footer has the name but no version', () => {
+    const html = renderToStaticMarkup(createElement(SiteFooter));
+    expect(html).toContain('LOS. All rights reserved.');
+    expect(html).not.toContain('app-version');
+    expect(html).not.toMatch(/Loan ?Ease/i);
+  });
+
+  it('the version comes from package.json at build time (next.config.ts env), never hardcoded', async () => {
+    const { default: nextConfig } = await import('../../next.config');
+    const pkg = await import('../../package.json');
+    expect(nextConfig.env?.NEXT_PUBLIC_APP_VERSION).toBe(pkg.version);
+  });
+
+  it('APP_VERSION reads NEXT_PUBLIC_APP_VERSION, "dev" when unset', async () => {
+    const prev = process.env.NEXT_PUBLIC_APP_VERSION;
+    try {
+      await jest.isolateModulesAsync(async () => {
+        process.env.NEXT_PUBLIC_APP_VERSION = '9.8.7';
+        expect((await import('@/lib/version')).APP_VERSION).toBe('9.8.7');
+      });
+      await jest.isolateModulesAsync(async () => {
+        delete process.env.NEXT_PUBLIC_APP_VERSION;
+        expect((await import('@/lib/version')).APP_VERSION).toBe('dev');
+      });
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_APP_VERSION;
+      else process.env.NEXT_PUBLIC_APP_VERSION = prev;
     }
   });
 });
