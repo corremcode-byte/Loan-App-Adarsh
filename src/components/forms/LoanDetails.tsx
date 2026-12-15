@@ -203,38 +203,38 @@ export default function LoanDetails({
 
         {/* EMI Preview */}
         {emiResult && (
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 mt-6">
-            <h4 className="text-lg font-semibold text-blue-900 mb-4">
+          <div className="bg-info-bg border border-line rounded-cu p-4 sm:p-6 mt-6">
+            <h4 className="text-base font-semibold text-info-text mb-4">
               Estimated EMI Breakdown
             </h4>
             <div className="grid grid-cols-2 gap-4">
-              <div className="bg-white rounded-lg p-4 text-center min-w-0 overflow-hidden">
-                <p className="text-sm text-gray-500">EMI Amount</p>
-                <p className="text-xl font-bold text-blue-600 break-all">
+              <div className="bg-card rounded-cu-sm p-4 text-center min-w-0 overflow-hidden">
+                <p className="text-sm text-muted">EMI Amount</p>
+                <p className="text-xl font-bold text-accent break-all">
                   {formatINR(emiResult.emi)}
                 </p>
-                <p className="text-xs text-gray-400 capitalize">{frequency}</p>
+                <p className="text-xs text-faint capitalize">{frequency}</p>
               </div>
-              <div className="bg-white rounded-lg p-4 text-center min-w-0 overflow-hidden">
-                <p className="text-sm text-gray-500">Total Payment</p>
-                <p className="text-xl font-bold text-gray-900 break-all">
+              <div className="bg-card rounded-cu-sm p-4 text-center min-w-0 overflow-hidden">
+                <p className="text-sm text-muted">Total Payment</p>
+                <p className="text-xl font-bold text-foreground break-all">
                   {formatINR(emiResult.totalPayment)}
                 </p>
               </div>
-              <div className="bg-white rounded-lg p-4 text-center min-w-0 overflow-hidden">
-                <p className="text-sm text-gray-500">Principal</p>
-                <p className="text-lg font-semibold text-gray-700 break-all">
+              <div className="bg-card rounded-cu-sm p-4 text-center min-w-0 overflow-hidden">
+                <p className="text-sm text-muted">Principal</p>
+                <p className="text-lg font-semibold text-body break-all">
                   {formatINR(data.loanAmount)}
                 </p>
               </div>
-              <div className="bg-white rounded-lg p-4 text-center min-w-0 overflow-hidden">
-                <p className="text-sm text-gray-500">Total Interest</p>
-                <p className="text-lg font-semibold text-orange-600 break-all">
+              <div className="bg-card rounded-cu-sm p-4 text-center min-w-0 overflow-hidden">
+                <p className="text-sm text-muted">Total Interest</p>
+                <p className="text-lg font-semibold text-warning break-all">
                   {formatINR(emiResult.totalInterest)}
                 </p>
               </div>
             </div>
-            <p className="text-xs text-blue-600 text-center mt-4">
+            <p className="text-xs text-info-text text-center mt-4">
               * This is an indicative EMI. Actual EMI may vary based on final
               interest rate offered.
             </p>

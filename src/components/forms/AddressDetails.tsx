@@ -21,7 +21,7 @@ export default function AddressDetails({
 
   return (
     <div className="max-w-2xl mx-auto">
-      <div className="bg-white border border-slate-100 rounded-2xl shadow-sm p-7 sm:p-9">
+      <div className="bg-card border border-line rounded-cu shadow-card p-4 sm:p-6">
         <StepHeader
           title="Address Details"
           description="Please provide your current residential address"

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Select from '@/components/ui/Select';
+import { controlClass } from '@/components/ui/fieldStyles';
 import { calculateEMI, formatNumber, Frequency } from '@/lib/emi';
 import { formatINR } from '@/lib/money';
 
@@ -56,10 +57,10 @@ export default function EMICalculator() {
 
       {/* Page header */}
       <div className="text-center mb-8 sm:mb-10">
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight mb-2">
+        <h1 className="text-xl font-semibold text-foreground mb-1">
           EMI Calculator
         </h1>
-        <p className="text-sm sm:text-base text-slate-500">
+        <p className="text-sm text-muted">
           Plan your loan repayments before you apply.
         </p>
       </div>
@@ -67,7 +68,7 @@ export default function EMICalculator() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
 
         {/* ── Inputs ───────────────────────────────────────────────────────── */}
-        <div className="bg-white border border-slate-100 rounded-xl shadow-sm p-6 sm:p-7">
+        <div className="bg-card border border-line rounded-cu shadow-card p-6 sm:p-7">
           <h2 className="text-sm font-semibold text-foreground uppercase tracking-widest mb-6">
             Loan Details
           </h2>
@@ -77,10 +78,10 @@ export default function EMICalculator() {
             {/* Loan Amount */}
             <div>
               <div className="flex justify-between items-baseline mb-1.5">
-                <label htmlFor="emi-loan-amount" className="text-sm font-medium text-slate-700">
+                <label htmlFor="emi-loan-amount" className="text-sm font-medium text-body">
                   Loan Amount
                 </label>
-                <span className="text-sm font-semibold text-navy">
+                <span className="text-sm font-semibold text-ink">
                   {formatINR(loanAmount)}
                 </span>
               </div>
@@ -91,7 +92,7 @@ export default function EMICalculator() {
                 onChange={(e) => setLoanAmount(parseInt(e.target.value) || 0)}
                 min={10000}
                 max={100000000}
-                className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-navy/30 focus:border-navy transition-colors"
+                className={controlClass()}
               />
               <input
                 type="range"
@@ -101,9 +102,9 @@ export default function EMICalculator() {
                 value={loanAmount}
                 onChange={(e) => setLoanAmount(parseInt(e.target.value))}
                 aria-label="Loan amount slider"
-                className="w-full mt-3 h-1.5 bg-slate-200 rounded-full appearance-none cursor-pointer accent-navy"
+                className="w-full mt-3 h-1.5 bg-line rounded-full appearance-none cursor-pointer accent-brand"
               />
-              <div className="flex justify-between text-xs text-slate-400 mt-1">
+              <div className="flex justify-between text-xs text-faint mt-1">
                 <span>&#8377;10K</span>
                 <span>&#8377;1 Cr</span>
               </div>
@@ -112,10 +113,10 @@ export default function EMICalculator() {
             {/* Interest Rate */}
             <div>
               <div className="flex justify-between items-baseline mb-1.5">
-                <label htmlFor="emi-interest-rate" className="text-sm font-medium text-slate-700">
+                <label htmlFor="emi-interest-rate" className="text-sm font-medium text-body">
                   Interest Rate (p.a.)
                 </label>
-                <span className="text-sm font-semibold text-navy">{interestRate}%</span>
+                <span className="text-sm font-semibold text-ink">{interestRate}%</span>
               </div>
               <input
                 id="emi-interest-rate"
@@ -125,7 +126,7 @@ export default function EMICalculator() {
                 step="0.1"
                 min={1}
                 max={30}
-                className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-navy/30 focus:border-navy transition-colors"
+                className={controlClass()}
               />
               <input
                 type="range"
@@ -135,9 +136,9 @@ export default function EMICalculator() {
                 value={interestRate}
                 onChange={(e) => setInterestRate(parseFloat(e.target.value))}
                 aria-label="Interest rate slider"
-                className="w-full mt-3 h-1.5 bg-slate-200 rounded-full appearance-none cursor-pointer accent-navy"
+                className="w-full mt-3 h-1.5 bg-line rounded-full appearance-none cursor-pointer accent-brand"
               />
-              <div className="flex justify-between text-xs text-slate-400 mt-1">
+              <div className="flex justify-between text-xs text-faint mt-1">
                 <span>1%</span>
                 <span>30%</span>
               </div>
@@ -164,7 +165,7 @@ export default function EMICalculator() {
           {result && (
             <>
               {/* Navy EMI panel */}
-              <div className="relative overflow-hidden bg-navy rounded-xl p-6 sm:p-7">
+              <div className="relative overflow-hidden bg-brand rounded-cu p-6 sm:p-7">
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 bg-white/[0.04] rounded-full"
@@ -201,7 +202,7 @@ export default function EMICalculator() {
               </div>
 
               {/* Breakdown card */}
-              <div className="bg-white border border-slate-100 rounded-xl shadow-sm p-6">
+              <div className="bg-card border border-line rounded-cu shadow-card p-6">
                 <h3 className="text-sm font-semibold text-foreground uppercase tracking-widest mb-5">
                   Principal vs Interest
                 </h3>
@@ -213,13 +214,13 @@ export default function EMICalculator() {
                       <circle
                         cx="50" cy="50" r="40"
                         fill="none"
-                        stroke="#e2e8f0"
+                        stroke="var(--cu-border)"
                         strokeWidth="18"
                       />
                       <circle
                         cx="50" cy="50" r="40"
                         fill="none"
-                        stroke="var(--cu-blue)"
+                        stroke="var(--cu-brand)"
                         strokeWidth="18"
                         strokeDasharray={`${principalPercentage * 2.51} 251`}
                         strokeDashoffset="0"
@@ -228,7 +229,7 @@ export default function EMICalculator() {
                       <circle
                         cx="50" cy="50" r="40"
                         fill="none"
-                        stroke="#f97316"
+                        stroke="var(--cu-warning)"
                         strokeWidth="18"
                         strokeDasharray={`${interestPercentage * 2.51} 251`}
                         strokeDashoffset={-principalPercentage * 2.51}
@@ -240,40 +241,40 @@ export default function EMICalculator() {
                         <p className="text-sm font-bold text-foreground leading-none">
                           {formatNumber(result.totalPayments)}
                         </p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">payments</p>
+                        <p className="text-[10px] text-faint mt-0.5">payments</p>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex justify-between items-center px-3 py-2.5 bg-navy/5 rounded-lg">
+                  <div className="flex justify-between items-center px-3 py-2.5 bg-accent-soft rounded-cu-sm">
                     <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-navy flex-shrink-0" />
-                      <span className="text-sm text-slate-600">Principal</span>
+                      <span className="w-2.5 h-2.5 rounded-full bg-brand flex-shrink-0" />
+                      <span className="text-sm text-body">Principal</span>
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <span className="text-xs text-slate-400">{principalPercentage}%</span>
+                      <span className="text-xs text-faint">{principalPercentage}%</span>
                       <span className="text-sm font-semibold text-foreground">
                         {formatINR(loanAmount)}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex justify-between items-center px-3 py-2.5 bg-orange-50 rounded-lg">
+                  <div className="flex justify-between items-center px-3 py-2.5 bg-warning-bg rounded-cu-sm">
                     <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-orange-500 flex-shrink-0" />
-                      <span className="text-sm text-slate-600">Interest</span>
+                      <span className="w-2.5 h-2.5 rounded-full bg-warning flex-shrink-0" />
+                      <span className="text-sm text-body">Interest</span>
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <span className="text-xs text-slate-400">{interestPercentage}%</span>
-                      <span className="text-sm font-semibold text-orange-600">
+                      <span className="text-xs text-faint">{interestPercentage}%</span>
+                      <span className="text-sm font-semibold text-warning">
                         {formatINR(result.totalInterest)}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex justify-between items-center px-3 py-3 bg-slate-50 rounded-lg border border-slate-200">
+                  <div className="flex justify-between items-center px-3 py-3 bg-raised rounded-cu-sm border border-line">
                     <span className="text-sm font-medium text-foreground">Total Payable</span>
                     <span className="text-base font-bold text-foreground">
                       {formatINR(result.totalPayment)}
@@ -287,25 +288,25 @@ export default function EMICalculator() {
       </div>
 
       {/* Formula reference */}
-      <div className="mt-6 sm:mt-8 bg-white border border-slate-100 rounded-xl shadow-sm p-5 sm:p-6">
+      <div className="mt-6 sm:mt-8 bg-card border border-line rounded-cu shadow-card p-5 sm:p-6">
         <h3 className="text-sm font-semibold text-foreground mb-4">
           How is EMI Calculated?
         </h3>
-        <div className="bg-slate-50 border border-slate-100 rounded-lg px-4 py-3 font-mono text-center mb-4 text-xs sm:text-sm overflow-x-auto">
+        <div className="bg-raised border border-line rounded-cu-sm px-4 py-3 font-mono text-center mb-4 text-xs sm:text-sm overflow-x-auto">
           EMI = [P &times; R &times; (1+R)<sup>N</sup>] / [(1+R)<sup>N</sup> &minus; 1]
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs sm:text-sm">
           <div>
             <p className="font-semibold text-foreground">P = Principal</p>
-            <p className="text-slate-500 mt-0.5">The loan amount you borrow</p>
+            <p className="text-muted mt-0.5">The loan amount you borrow</p>
           </div>
           <div>
             <p className="font-semibold text-foreground">R = Rate of Interest</p>
-            <p className="text-slate-500 mt-0.5">Interest rate per period</p>
+            <p className="text-muted mt-0.5">Interest rate per period</p>
           </div>
           <div>
             <p className="font-semibold text-foreground">N = Number of Payments</p>
-            <p className="text-slate-500 mt-0.5">Total number of EMI payments</p>
+            <p className="text-muted mt-0.5">Total number of EMI payments</p>
           </div>
         </div>
       </div>
