@@ -43,7 +43,7 @@ describe('LOS version under the wordmark (like the LMS)', () => {
   it.each(['public', 'apply'] as const)('%s header shows v<version> with data-testid="app-version"', (variant) => {
     const html = render({ variant, orgName: 'Correm' });
     expect(html).toMatch(
-      /<span class="mt-0\.5 text-\[10px\] leading-none font-normal text-slate-400 tracking-wide" data-testid="app-version" title="Version [^"]+">v[^<]+<\/span>/,
+      /<span class="mt-0\.5 text-\[10px\] leading-none font-normal text-faint tracking-wide" data-testid="app-version" title="Version [^"]+">v[^<]+<\/span>/,
     );
     // The wordmark itself is the one-word "LOS" in the --cu-wordmark colour.
     expect(html).toMatch(/class="[^"]*\btext-wordmark\b[^"]*">LOS<\/span>/);

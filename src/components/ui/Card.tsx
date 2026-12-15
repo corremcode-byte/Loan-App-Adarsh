@@ -28,14 +28,14 @@ export default function Card({
 
   const shadowStyles = {
     none: '',
-    sm: 'shadow-sm',
+    sm: 'shadow-card',
     md: 'shadow-md',
     lg: 'shadow-lg',
   };
 
   return (
     <div
-      className={`bg-white rounded-xl border border-slate-100 ${paddingStyles[padding]} ${shadowStyles[shadow]} ${
+      className={`bg-card rounded-cu border border-line ${paddingStyles[padding]} ${shadowStyles[shadow]} ${
         hover
           ? 'hover:shadow-md hover:-translate-y-px transition-all duration-200'
           : ''
@@ -54,7 +54,7 @@ interface CardHeaderProps {
 
 export function CardHeader({ children, className = '' }: CardHeaderProps) {
   return (
-    <div className={`border-b border-slate-100 pb-4 mb-4 ${className}`}>
+    <div className={`border-b border-line pb-4 mb-4 ${className}`}>
       {children}
     </div>
   );
@@ -67,7 +67,7 @@ interface CardTitleProps {
 
 export function CardTitle({ children, className = '' }: CardTitleProps) {
   return (
-    <h3 className={`text-xl font-semibold text-[#1E293B] ${className}`}>
+    <h3 className={`text-xl font-semibold text-foreground ${className}`}>
       {children}
     </h3>
   );
@@ -83,7 +83,7 @@ export function CardDescription({
   className = '',
 }: CardDescriptionProps) {
   return (
-    <p className={`text-sm text-slate-500 mt-1 ${className}`}>{children}</p>
+    <p className={`text-sm text-muted mt-1 ${className}`}>{children}</p>
   );
 }
 
@@ -103,7 +103,7 @@ interface CardFooterProps {
 
 export function CardFooter({ children, className = '' }: CardFooterProps) {
   return (
-    <div className={`border-t border-slate-100 pt-4 mt-4 ${className}`}>
+    <div className={`border-t border-line pt-4 mt-4 ${className}`}>
       {children}
     </div>
   );
