@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import OrgLinkInactive from '@/components/apply/OrgLinkInactive';
 import { isOrgSlug, publicOrgPage, type OrgInfo } from '@/lib/orgs';
@@ -29,4 +30,21 @@ export async function renderOrgPage(rawSlug: string, render: (org: OrgInfo, base
   if (page.state === 'not-found') notFound();
   if (page.state === 'inactive') return <OrgLinkInactive />;
   return render(page.org, `/${page.org.slug}`);
+}
+
+/**
+ * The tab title of a page under /<slug>: "<title> - LOS" (root template), but
+ * just "LOS" when the slug names no org (the page then shows the 404), so an
+ * unknown link never reads like a real page.
+ */
+export async function orgPageMetadata(rawSlug: string, title: string): Promise<Metadata> {
+  const slug = rawSlug.toLowerCase();
+  const unknown: Metadata = { title: { absolute: 'LOS' } };
+  if (!isOrgSlug(slug)) return unknown;
+  try {
+    if ((await publicOrgPage(slug)).state === 'not-found') return unknown;
+  } catch {
+    // Lookup failed: keep the page's own title (the page handles the error itself).
+  }
+  return { title };
 }
