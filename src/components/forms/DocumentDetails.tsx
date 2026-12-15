@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useId } from 'react';
+import { Info } from 'lucide-react';
 import Input from '@/components/ui/Input';
+import { FIELD_ERROR, FIELD_HELPER, FIELD_LABEL, REQUIRED_MARK } from '@/components/ui/fieldStyles';
 import StepHeader from '@/components/apply/StepHeader';
 import {
   DOCUMENT_ACCEPT, DOCUMENT_LABELS, MAX_DOCUMENT_MB, allowedDocumentKinds, requiredDocumentKinds, type DocumentKind,
@@ -39,11 +41,11 @@ function DocumentUpload({
   const errorId = `${inputId}-error`;
   return (
     <div className="w-full" data-document-kind={kind}>
-      <label htmlFor={inputId} className="block text-sm font-semibold text-foreground mb-1.5">
+      <label htmlFor={inputId} className={FIELD_LABEL}>
         {DOCUMENT_LABELS[kind]}
-        {required ? <span className="text-red-500 ml-1" aria-hidden="true">*</span> : <span className="ml-1.5 text-xs font-normal text-slate-400">(optional)</span>}
+        {required && <span className={REQUIRED_MARK} aria-hidden="true">*</span>}
       </label>
-      <div className={`flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 ${error ? 'border-red-400 bg-red-50/30' : 'border-slate-200 bg-white'}`}>
+      <div className={`flex flex-wrap items-center gap-3 rounded-cu-sm border px-4 py-3 ${error ? 'border-danger bg-card' : 'border-line-strong bg-card'}`}>
         <input
           id={inputId}
           type="file"
@@ -51,20 +53,20 @@ function DocumentUpload({
           required={required}
           aria-invalid={error ? true : undefined}
           aria-describedby={[error ? errorId : null, helperId].filter(Boolean).join(' ')}
-          className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-navy/10 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-navy hover:file:bg-navy/15 sm:w-auto sm:flex-1"
+          className="block w-full text-sm text-body file:mr-3 file:h-8 file:rounded-cu-sm file:border file:border-line-strong file:bg-card file:px-3 file:text-sm file:font-medium file:text-body hover:file:bg-subtle sm:w-auto sm:flex-1"
           onChange={(e) => onFileChange(kind, e.target.files?.[0] ?? null)}
         />
         {file && !error && (
-          <span className="text-xs font-medium text-emerald-700">
+          <span className="text-xs font-medium text-success-text">
             {formatSize(file.size)} selected
           </span>
         )}
       </div>
-      <p id={helperId} className="mt-1.5 text-xs text-slate-500">
+      <p id={helperId} className={FIELD_HELPER}>
         {DOCUMENT_HINTS[kind]}. PDF, JPG or PNG, up to {MAX_DOCUMENT_MB} MB.
       </p>
       {error && (
-        <p id={errorId} role="alert" className="mt-1 text-xs font-medium text-red-500">{error}</p>
+        <p id={errorId} role="alert" className={FIELD_ERROR}>{error}</p>
       )}
     </div>
   );
@@ -96,7 +98,7 @@ export default function DocumentDetails({
 
   return (
     <div className="max-w-2xl mx-auto">
-      <div className="bg-white border border-slate-100 rounded-2xl shadow-sm p-7 sm:p-9">
+      <div className="bg-card border border-line rounded-cu shadow-card p-4 sm:p-6">
         <StepHeader
           title="Document Details"
           description="Please provide your KYC document numbers and upload your documents"
@@ -127,7 +129,7 @@ export default function DocumentDetails({
             required
           />
 
-          <div className="border-t border-slate-100 pt-5 space-y-5">
+          <div className="border-t border-line pt-5 space-y-5">
             <p className="text-sm font-semibold text-foreground">Upload documents</p>
             {shown.map((kind) => (
               <DocumentUpload
@@ -141,28 +143,17 @@ export default function DocumentDetails({
             ))}
           </div>
 
-          {/* Info box — navy-tinted to match the premium theme */}
-          <div className="bg-navy/[0.04] border border-navy/10 rounded-xl p-4">
+          {/* Info box (status "info" tint from the Correm tokens) */}
+          <div className="bg-info-bg border border-line rounded-cu p-4">
             <div className="flex items-start gap-3">
-              <div className="w-8 h-8 bg-navy/10 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                <svg
-                  className="w-4 h-4 text-navy"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                  aria-hidden="true"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
-                    clipRule="evenodd"
-                  />
-                </svg>
+              <div className="w-8 h-8 bg-card rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Info className="w-4 h-4 text-accent" aria-hidden="true" />
               </div>
               <div>
                 <p className="text-sm font-semibold text-foreground">
                   Why do we need these documents?
                 </p>
-                <p className="text-sm text-slate-500 mt-1 leading-relaxed">
+                <p className="text-sm text-muted mt-1 leading-relaxed">
                   PAN and Aadhaar are mandatory for loan processing as per RBI
                   guidelines. Your documents are sent securely to our loan team,
                   who use them only to verify your application.

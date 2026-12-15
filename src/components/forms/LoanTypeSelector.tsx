@@ -1,6 +1,6 @@
 'use client';
 
-import { IndianRupee } from 'lucide-react';
+import { Check, CheckCircle2, IndianRupee, ShieldCheck } from 'lucide-react';
 import { CardTitle, CardDescription } from '@/components/ui/Card';
 
 interface LoanTypeSelectorProps {
@@ -24,9 +24,7 @@ export default function LoanTypeSelector({
         'Better approval chances',
       ],
       icon: (
-        <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-        </svg>
+        <ShieldCheck className="w-8 h-8" strokeWidth={2} aria-hidden="true" />
       ),
     },
     {
@@ -71,17 +69,17 @@ export default function LoanTypeSelector({
               role="radio"
               aria-checked={isSelected}
               onClick={() => onSelect(loan.type)}
-              className={`w-full text-left rounded-xl border bg-white p-6 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-navy/40 ${
+              className={`w-full text-left rounded-cu border bg-card p-6 transition-all duration-200 ${
                 isSelected
-                  ? 'ring-2 ring-navy border-navy shadow-sm'
-                  : 'border-slate-100 hover:border-navy/30 hover:shadow-md shadow-sm'
+                  ? 'ring-2 ring-accent border-accent shadow-card'
+                  : 'border-line hover:border-line-strong hover:shadow-md shadow-card'
               }`}
             >
               {/* Card header */}
               <div className="flex items-start gap-4">
                 <div
-                  className={`p-3 rounded-xl flex-shrink-0 transition-colors ${
-                    isSelected ? 'bg-navy text-white' : 'bg-navy/8 text-navy'
+                  className={`p-3 rounded-cu flex-shrink-0 transition-colors ${
+                    isSelected ? 'bg-brand text-white' : 'bg-accent-soft text-ink'
                   }`}
                 >
                   {loan.icon}
@@ -89,35 +87,31 @@ export default function LoanTypeSelector({
 
                 <div className="flex-1 min-w-0">
                   <p className="text-base font-semibold text-foreground">{loan.title}</p>
-                  <p className="text-sm text-slate-400 mt-0.5 leading-relaxed">{loan.description}</p>
+                  <p className="text-sm text-muted mt-0.5 leading-relaxed">{loan.description}</p>
                 </div>
 
                 {/* Radio indicator */}
                 <div
                   aria-hidden="true"
                   className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors ${
-                    isSelected ? 'border-navy bg-navy' : 'border-slate-300 bg-white'
+                    isSelected ? 'border-accent bg-accent' : 'border-line-strong bg-card'
                   }`}
                 >
                   {isSelected && (
-                    <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                    </svg>
+                    <Check className="w-3 h-3 text-white" strokeWidth={3} aria-hidden="true" />
                   )}
                 </div>
               </div>
 
               {/* Benefits list */}
-              <div className="mt-4 pt-4 border-t border-slate-100">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2.5">
+              <div className="mt-4 pt-4 border-t border-line">
+                <p className="text-xs font-semibold text-muted uppercase tracking-wide mb-2.5">
                   Benefits
                 </p>
                 <ul className="space-y-1.5">
                   {loan.benefits.map((benefit) => (
-                    <li key={benefit} className="text-sm text-slate-600 flex items-center gap-2">
-                      <svg className="w-4 h-4 text-emerald-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                      </svg>
+                    <li key={benefit} className="text-sm text-body flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-success flex-shrink-0" aria-hidden="true" />
                       {benefit}
                     </li>
                   ))}

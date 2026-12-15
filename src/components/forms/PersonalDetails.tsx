@@ -3,6 +3,7 @@
 import React from 'react';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
+import DateInput from '@/components/ui/DateInput';
 import StepHeader from '@/components/apply/StepHeader';
 
 interface PersonalDetailsProps {
@@ -60,7 +61,7 @@ export default function PersonalDetails({
 
   return (
     <div className="max-w-2xl mx-auto">
-      <div className="bg-white border border-slate-100 rounded-2xl shadow-sm p-7 sm:p-9">
+      <div className="bg-card border border-line rounded-cu shadow-card p-4 sm:p-6">
         <StepHeader
           title="Personal Details"
           description="Please provide your personal information"
@@ -110,8 +111,8 @@ export default function PersonalDetails({
           />
 
           {/* Identity & Status section */}
-          <div className="pt-2 border-t border-slate-100">
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-5">
+          <div className="pt-2 border-t border-line">
+            <p className="text-xs font-semibold text-faint uppercase tracking-widest mb-5">
               Identity &amp; Status
             </p>
             <div className="space-y-5">
@@ -124,11 +125,10 @@ export default function PersonalDetails({
                   error={errors.gender}
                   required
                 />
-                <Input
+                <DateInput
                   label="Date of Birth"
-                  type="date"
                   value={data.dateOfBirth}
-                  onChange={(e) => onChange('dateOfBirth', e.target.value)}
+                  onChange={(value) => onChange('dateOfBirth', value)}
                   error={errors.dateOfBirth}
                   max={maxDate}
                   min={minDate}

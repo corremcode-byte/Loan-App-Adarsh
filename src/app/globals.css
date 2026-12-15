@@ -1,50 +1,76 @@
 @import "tailwindcss";
-/* Shared Correm UI tokens (same file in Console, CRM, LMS, LOS): brand blue / yellow, wordmark, scrollbars. */
+/* Shared Correm UI tokens (same file in Console, CRM, LMS, LOS): brand, surfaces, text, status, toasts, scrollbars. */
 @import "./correm-ui-tokens.css";
 
-/* ─── Tailwind v4 design tokens ───────────────────────────────────────────── */
-/* These register as Tailwind utilities: bg-navy, text-navy, border-gold, etc. */
-@theme {
-  /* Brand palette: navy = var(--cu-blue), gold = var(--cu-yellow) (correm-ui-tokens.css) */
-  --color-navy:          var(--cu-blue);
-  --color-navy-dark:     #162247;
-  --color-navy-hover:    #31437F;
+/* Dark mode = the `dark` class on <html> (set before the first paint, lib/theme.ts), like the LMS. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ─── Tailwind v4 aliases → correm-ui-tokens.css ─────────────────────────── */
+/* Components use these names only (bg-card, text-muted, border-line, bg-brand...), never a typed hex,
+   so every page follows html.dark. `inline` puts the var() straight into the utility. */
+@theme inline {
+  /* Brand */
+  --color-navy:          var(--cu-blue);       /* fixed Correm navy (the same in dark) */
   --color-gold:          var(--cu-yellow);
-  --color-gold-dark:     #E2A92A;
-  --color-gold-light:    #FDE9B8;
-  /* The wordmark ("LOS"): navy, near-white in dark mode (correm-ui-tokens.css). */
+  --color-gold-hover:    color-mix(in srgb, var(--cu-yellow) 88%, black);
+  --color-gold-soft:     color-mix(in srgb, var(--cu-yellow) 25%, var(--cu-surface));
+  --color-on-gold:       var(--cu-blue);       /* text on a yellow button */
+  --color-brand:         var(--cu-brand);      /* solid primary buttons, stepper */
+  --color-brand-hover:   var(--cu-brand-hover);
+  --color-ink:           var(--cu-wordmark);   /* brand-coloured text: navy in light, near-white in dark */
   --color-wordmark:      var(--cu-wordmark);
+  --color-accent:        var(--cu-accent);     /* links, selection, input focus */
+  --color-accent-soft:   var(--cu-accent-soft);
+  --color-focus:         var(--cu-focus-ring);
 
-  /* Semantic surface / text */
-  --color-surface:       #F8FAFC;
-  --color-foreground:    #1E293B;
+  /* Surfaces */
+  --color-page:          var(--cu-page);       /* page background */
+  --color-surface:       var(--cu-page);       /* old name of the page background */
+  --color-card:          var(--cu-surface);    /* header, cards, inputs */
+  --color-raised:        var(--cu-raised);
+  --color-subtle:        var(--cu-hover);      /* hover / muted fill */
+  --color-line:          var(--cu-border);
+  --color-line-strong:   var(--cu-border-strong);
 
-  /* Semantic aliases (used directly in components) */
-  --color-primary:       var(--cu-blue);
-  --color-primary-hover: #31437F;
-  --color-accent:        var(--cu-yellow);
-  --color-accent-hover:  #E2A92A;
+  /* Text */
+  --color-foreground:    var(--cu-text);
+  --color-body:          var(--cu-text-body);
+  --color-muted:         var(--cu-text-muted);
+  --color-faint:         var(--cu-text-faint);
+
+  /* Status (v1.4): coloured text on a light tint */
+  --color-success:       var(--cu-success);
+  --color-success-bg:    var(--cu-success-bg);
+  --color-success-text:  var(--cu-success-text);
+  --color-warning:       var(--cu-warning);
+  --color-warning-bg:    var(--cu-warning-bg);
+  --color-warning-text:  var(--cu-warning-text);
+  --color-danger:        var(--cu-danger);
+  --color-danger-soft:   var(--cu-danger-soft);
+  --color-danger-bg:     var(--cu-danger-bg);
+  --color-danger-text:   var(--cu-danger-text);
+  --color-info-bg:       var(--cu-info-bg);
+  --color-info-text:     var(--cu-info-text);
+
+  /* Radius / shadow */
+  --radius-cu-sm:        var(--cu-radius-sm);  /* 6 px: buttons, inputs */
+  --radius-cu:           var(--cu-radius);     /* 8 px: cards, panels */
+  --radius-cu-lg:        var(--cu-radius-lg);
+  --shadow-card:         var(--cu-shadow-card);
+  --shadow-popover:      var(--cu-shadow-popover);
 
   /* Font */
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Helvetica Neue',
                Arial, sans-serif;
 }
 
-/* ─── CSS custom properties (for plain CSS / var() usage) ─────────────────── */
-:root {
-  --background: #F8FAFC;
-  --foreground: #1E293B;
-  --navy:       var(--cu-blue);
-  --navy-dark:  #162247;
-  --navy-hover: #31437F;
-  --gold:       var(--cu-yellow);
-  --gold-dark:  #E2A92A;
-  --gold-light: #FDE9B8;
+html.dark {
+  color-scheme: dark; /* native pickers, scrollbars and selects in dark */
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--cu-page);
+  color: var(--cu-text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -52,8 +78,20 @@ body {
 
 /* ─── Scrollbars: from correm-ui-tokens.css (thin, the same in all four apps) ── */
 
-/* ─── Form focus ──────────────────────────────────────────────────────────── */
-input:focus,
+/* ─── Focus ──────────────────────────────────────────────────────────────── */
+/* Keyboard focus on buttons, links, radio cards and other controls: 2 px --cu-focus-ring (blue light / yellow dark). */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[role="radio"]:focus-visible,
+[role="button"]:focus-visible,
+input[type="range"]:focus-visible,
+input[type="file"]:focus-visible {
+  outline: 2px solid var(--cu-focus-ring);
+  outline-offset: 2px;
+}
+/* Text inputs, selects and textareas show their own 2 px accent ring (focus:ring-2 focus:ring-accent) instead of the outline. */
+input:not([type="range"]):not([type="file"]):focus,
 select:focus,
 textarea:focus {
   outline: none;
@@ -93,8 +131,8 @@ input[type='number'] {
 }
 
 .animate-skeleton {
-  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background: linear-gradient(90deg, var(--cu-hover) 25%, var(--cu-border) 50%, var(--cu-hover) 75%);
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.5s infinite;
-  border-radius: 6px;
+  border-radius: var(--cu-radius-sm);
 }

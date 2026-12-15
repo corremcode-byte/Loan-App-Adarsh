@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { IndianRupee } from 'lucide-react';
+import { Calculator, CheckCircle2, IndianRupee, ShieldCheck, Zap } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import SiteHeader from '@/components/layout/SiteHeader';
 import SiteFooter from '@/components/layout/SiteFooter';
@@ -15,10 +15,10 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
   const applyHref = orgPath(basePath, '/apply');
   return (
     <div
-      className="min-h-screen bg-surface"
+      className="min-h-screen bg-page"
       style={{
         backgroundImage:
-          'radial-gradient(ellipse 120% 45% at 50% 0%, rgba(34,50,101,0.05) 0%, transparent 70%)',
+          'radial-gradient(ellipse 120% 45% at 50% 0%, color-mix(in srgb, var(--cu-brand) 5%, transparent) 0%, transparent 70%)',
       }}
     >
       <SiteHeader sticky orgName={orgName} orgLogo={orgLogo} basePath={basePath} />
@@ -31,17 +31,17 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
           <div
             aria-hidden="true"
             className="pointer-events-none absolute top-10 -right-16 sm:right-0 w-60 h-60 rounded-full blur-3xl"
-            style={{ background: 'rgba(249,191,76,0.07)' }}
+            style={{ background: 'color-mix(in srgb, var(--cu-yellow) 7%, transparent)' }}
           />
           {/* Navy echo — bottom left, toned down */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute bottom-8 -left-16 w-48 h-48 rounded-full blur-3xl"
-            style={{ background: 'rgba(34,50,101,0.03)' }}
+            style={{ background: 'color-mix(in srgb, var(--cu-brand) 3%, transparent)' }}
           />
 
           {/* Badge */}
-          <div className="relative inline-flex items-center gap-2 bg-navy/8 text-navy text-xs font-semibold px-3.5 py-1.5 rounded-full mb-8 tracking-widest uppercase">
+          <div className="relative inline-flex items-center gap-2 bg-accent-soft text-ink text-xs font-semibold px-3.5 py-1.5 rounded-full mb-8 tracking-widest uppercase">
             <span className="w-1.5 h-1.5 bg-gold rounded-full" aria-hidden="true" />
             Fast &amp; Trusted Loan Processing
           </div>
@@ -52,7 +52,7 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
               Get Your Loan Approved
             </span>
             <span className="relative mt-2 inline-block">
-              <span className="text-4xl sm:text-5xl md:text-[3.25rem] font-extrabold text-navy tracking-tight leading-none">
+              <span className="text-4xl sm:text-5xl md:text-[3.25rem] font-extrabold text-ink tracking-tight leading-none">
                 Fast &amp; Easy
               </span>
               <span
@@ -62,7 +62,7 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
             </span>
           </h1>
 
-          <p className="relative text-base text-slate-500 max-w-[33rem] mx-auto mb-10 px-4 leading-loose">
+          <p className="relative text-base text-muted max-w-[33rem] mx-auto mb-10 px-4 leading-loose">
             Apply for personal or secured loans with our simple online process.
             Get instant eligibility check and competitive interest rates.
           </p>
@@ -83,65 +83,42 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
             {[
               {
-                icon: (
-                  <path
-                    strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75}
-                    d="M13 10V3L4 14h7v7l9-11h-7z"
-                  />
-                ),
+                icon: Zap,
                 title: 'Quick Processing',
                 desc: 'Instant eligibility check and fast loan approval from start to finish.',
                 topBorderColor: 'var(--cu-blue)',
-                iconBg: 'bg-navy/8 group-hover:bg-navy/[0.12]',
-                iconColor: 'text-navy',
+                iconBg: 'bg-accent-soft',
+                iconColor: 'text-ink',
               },
               {
-                icon: (
-                  <path
-                    strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75}
-                    d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-                  />
-                ),
+                icon: ShieldCheck,
                 title: 'Secured & Unsecured',
                 desc: 'Choose from secured loans with collateral or flexible personal loans.',
                 topBorderColor: 'var(--cu-yellow)',
-                iconBg: 'bg-gold-light group-hover:bg-[#FDDEA0]',
-                iconColor: 'text-[#92600A]',
+                iconBg: 'bg-gold-soft',
+                iconColor: 'text-warning-text',
               },
               {
-                icon: (
-                  <path
-                    strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75}
-                    d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"
-                  />
-                ),
+                icon: Calculator,
                 title: 'EMI Calculator',
                 desc: 'Plan your finances before you apply with our built-in EMI tool.',
-                topBorderColor: '#10b981',
-                iconBg: 'bg-emerald-50 group-hover:bg-emerald-100',
-                iconColor: 'text-emerald-600',
+                topBorderColor: 'var(--cu-success)',
+                iconBg: 'bg-success-bg',
+                iconColor: 'text-success-text',
               },
             ].map((feature) => (
               <div
                 key={feature.title}
-                className="bg-white border border-slate-100 border-t-2 rounded-xl p-5 text-center shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group"
+                className="bg-card border border-line border-t-2 rounded-cu p-5 text-center shadow-card hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group"
                 style={{ borderTopColor: feature.topBorderColor }}
               >
                 <div
-                  className={`w-12 h-12 ${feature.iconBg} rounded-2xl flex items-center justify-center mx-auto mb-4 transition-colors duration-200`}
+                  className={`w-12 h-12 ${feature.iconBg} rounded-cu flex items-center justify-center mx-auto mb-4 transition-colors duration-200`}
                 >
-                  <svg
-                    className={`w-6 h-6 ${feature.iconColor}`}
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    {feature.icon}
-                  </svg>
+                  <feature.icon className={`w-6 h-6 ${feature.iconColor}`} strokeWidth={1.75} aria-hidden="true" />
                 </div>
                 <h3 className="text-base font-semibold text-foreground mb-1.5">{feature.title}</h3>
-                <p className="text-sm text-slate-500 leading-relaxed">{feature.desc}</p>
+                <p className="text-sm text-muted leading-relaxed">{feature.desc}</p>
               </div>
             ))}
           </div>
@@ -153,7 +130,7 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
             <h2 className="text-2xl sm:text-3xl font-bold text-foreground mb-3">
               Choose Your Loan Type
             </h2>
-            <p className="text-sm text-slate-500 max-w-sm mx-auto leading-relaxed">
+            <p className="text-sm text-muted max-w-sm mx-auto leading-relaxed">
               Tailored options whether you have collateral to offer or prefer a
               quick personal loan.
             </p>
@@ -162,8 +139,7 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {[
               {
-                iconPath:
-                  'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z',
+                secured: true,
                 title: 'Secured Loan',
                 features: [
                   'Lower interest rates',
@@ -172,12 +148,11 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
                 ],
                 note: 'Requires collateral like property, vehicle, or gold.',
                 leftBorderColor: 'var(--cu-blue)',
-                iconBg: 'bg-navy/8',
-                iconColor: 'text-navy',
-                iconHoverBg: 'group-hover:bg-navy/[0.13]',
+                iconBg: 'bg-accent-soft',
+                iconColor: 'text-ink',
               },
               {
-                iconPath: null, // the rupee icon (lucide IndianRupee)
+                secured: false, // the rupee icon (lucide IndianRupee)
                 title: 'Unsecured Loan',
                 features: [
                   'No collateral needed',
@@ -186,36 +161,22 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
                 ],
                 note: 'Personal loans based on income and credit profile.',
                 leftBorderColor: 'var(--cu-yellow)',
-                iconBg: 'bg-gold-light',
-                iconColor: 'text-[#92600A]',
-                iconHoverBg: 'group-hover:bg-[#FDDEA0]',
+                iconBg: 'bg-gold-soft',
+                iconColor: 'text-warning-text',
               },
             ].map((loan) => (
               <div
                 key={loan.title}
-                className="bg-white border border-slate-200 border-l-[3px] rounded-xl p-7 hover:shadow-md transition-all duration-200 group flex flex-col"
+                className="bg-card border border-line border-l-[3px] rounded-cu p-7 hover:shadow-md transition-all duration-200 group flex flex-col"
                 style={{ borderLeftColor: loan.leftBorderColor }}
               >
                 {/* Header */}
                 <div className="flex items-center gap-4 mb-6">
                   <div
-                    className={`w-12 h-12 ${loan.iconBg} rounded-xl flex items-center justify-center flex-shrink-0 ${loan.iconHoverBg} transition-colors duration-200`}
+                    className={`w-12 h-12 ${loan.iconBg} rounded-cu flex items-center justify-center flex-shrink-0 transition-colors duration-200`}
                   >
-                    {loan.iconPath ? (
-                      <svg
-                        className={`w-6 h-6 ${loan.iconColor}`}
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={1.75}
-                          d={loan.iconPath}
-                        />
-                      </svg>
+                    {loan.secured ? (
+                      <ShieldCheck className={`w-6 h-6 ${loan.iconColor}`} strokeWidth={1.75} aria-hidden="true" />
                     ) : (
                       <IndianRupee className={`w-6 h-6 ${loan.iconColor}`} strokeWidth={1.75} aria-hidden="true" />
                     )}
@@ -226,27 +187,16 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
                 {/* Feature list */}
                 <ul className="space-y-3 mb-2 flex-1">
                   {loan.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2.5 text-sm text-slate-600">
-                      <svg
-                        className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5"
-                        fill="currentColor"
-                        viewBox="0 0 20 20"
-                        aria-hidden="true"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
+                    <li key={f} className="flex items-start gap-2.5 text-sm text-body">
+                      <CheckCircle2 className="w-4 h-4 text-success flex-shrink-0 mt-0.5" aria-hidden="true" />
                       {f}
                     </li>
                   ))}
                 </ul>
 
                 {/* Footer */}
-                <div className="pt-5 border-t border-slate-100">
-                  <p className="text-xs text-slate-400 mb-4 leading-relaxed">{loan.note}</p>
+                <div className="pt-5 border-t border-line">
+                  <p className="text-xs text-faint mb-4 leading-relaxed">{loan.note}</p>
                   <Button href={applyHref} variant="outline" size="sm" className="w-full">
                     Apply for {loan.title}
                   </Button>
@@ -258,7 +208,7 @@ export default function HomeContent({ orgName, orgLogo, basePath = '' }: { orgNa
 
         {/* ── Bottom CTA ────────────────────────────────────────────────────── */}
         <section className="pb-16 sm:pb-24" aria-label="Call to action">
-          <div className="relative overflow-hidden bg-navy rounded-2xl py-14 px-6 sm:px-14 text-center">
+          <div className="relative overflow-hidden bg-brand rounded-cu py-14 px-6 sm:px-14 text-center">
             {/* Decorative shapes */}
             <div
               aria-hidden="true"
