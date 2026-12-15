@@ -8,12 +8,12 @@ export const metadata: Metadata = { title: { absolute: "LOS" } };
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-page flex items-center justify-center px-4 py-12">
       <Card className="max-w-lg w-full text-center">
         <div className="py-6">
-          <p className="text-sm font-semibold text-navy uppercase tracking-wide mb-2">404</p>
-          <h1 className="text-2xl font-bold text-[#1E293B] mb-2">Page not found</h1>
-          <p className="text-slate-500 mb-8 leading-relaxed">This page does not exist. Check the link, or start from the home page.</p>
+          <p className="text-sm font-semibold text-ink uppercase tracking-wide mb-2">404</p>
+          <h1 className="text-xl font-semibold text-foreground mb-2">Page not found</h1>
+          <p className="text-muted mb-8 leading-relaxed">This page does not exist. Check the link, or start from the home page.</p>
           <Link href="/">
             <Button className="w-full sm:w-auto">Go to home</Button>
           </Link>

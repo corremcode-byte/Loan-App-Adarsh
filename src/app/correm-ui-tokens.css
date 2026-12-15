@@ -1,6 +1,8 @@
 /*
- * Correm UI tokens v1.3 (14 Dec 2026; v1.1 = thin macOS-style scrollbars, v1.2 = collapsed sidebar "icon rail",
- * v1.3 = ONE brand blue + yellow for all four apps, taken from the Console: --cu-blue / --cu-yellow).
+ * Correm UI tokens v1.4 (15 Dec 2026; v1.1 = thin macOS-style scrollbars, v1.2 = collapsed sidebar "icon rail",
+ * v1.3 = ONE brand blue + yellow for all four apps, taken from the Console: --cu-blue / --cu-yellow,
+ * v1.4 = status tints, warning, danger-soft, focus ring, popup backdrop, toast + bell panel sizes and the shared
+ * .cu-toast / .cu-badge / .cu-backdrop classes, so the four apps stop typing these colours by hand).
  * The SAME file, byte for byte, in Correm Console, Lender CRM, LMS and LOS:
  *   Console  src/app/correm-ui-tokens.css
  *   CRM      frontend/src/styles/correm-ui-tokens.css
@@ -10,7 +12,9 @@
  * Change a value here and copy the file to all four apps together; each app's Tailwind config / CSS reads these.
  * Brand colours: use var(--cu-blue) / var(--cu-yellow) (or the app's Tailwind alias for them) for every brand
  * blue / yellow (wordmark, logo, primary button, brand accents); never a hard-coded hex or a Tailwind blue-900 / yellow-500.
- * Dark mode: the `dark` class on <html> (all four apps toggle it the same way).
+ * Dark mode: the `dark` class on <html> (all four apps toggle it the same way). Default = light.
+ * Shared behaviour (v1.4, deploy-today/ui-round3/SPEC.md): toasts top-right 4 s; bell panel 384 px, "9+";
+ * money "₹1,00,000" (never "Rs." / "$"); dates "05 Jan 2026" / "05 Jan 2026, 10:42 AM" in IST; input dd/mm/yyyy.
  */
 :root {
   /* Type: Inter, 14 px body. */
@@ -79,6 +83,24 @@
   --cu-table-head-text: #1e3a8a;
   --cu-success: #16a34a;
   --cu-danger: #dc2626;
+
+  /* v1.4: status = coloured text on a light tint (badges, alerts, toasts). Never a solid fill with white text. */
+  --cu-warning: #d97706;
+  --cu-danger-soft: #fef2f2;      /* Log Out hover, danger menu items */
+  --cu-success-bg: #f0fdf4;  --cu-success-text: #15803d;
+  --cu-warning-bg: #fffbeb;  --cu-warning-text: #b45309;
+  --cu-danger-bg: #fef2f2;   --cu-danger-text: #b91c1c;
+  --cu-info-bg: #eff6ff;     --cu-info-text: #1d4ed8;
+  --cu-neutral-bg: #f1f5f9;  --cu-neutral-text: #475569;
+
+  /* v1.4: focus (keyboard only, :focus-visible), popups, toasts, bell. */
+  --cu-focus-ring: var(--cu-accent);
+  --cu-backdrop: rgb(0 0 0 / 0.6);          /* popups: + backdrop-filter blur(var(--cu-backdrop-blur)) */
+  --cu-backdrop-blur: 2px;
+  --cu-drawer-backdrop: rgb(0 0 0 / 0.5);   /* phone drawer: no blur */
+  --cu-toast-w: 26.25rem;                   /* 420 px max; toasts stay 4 s (TOAST_MS = 4000 in each app) */
+  --cu-toast-top: 1rem;                     /* top-right corner of the window, 16 px in */
+  --cu-bell-panel-w: 24rem;                 /* 384 px; full width minus 8 px on phones */
 }
 
 html.dark {
@@ -103,6 +125,14 @@ html.dark {
   --cu-table-head-text: #f4f4f5;
   --cu-success: #22c55e;
   --cu-danger: #f87171;
+
+  --cu-warning: #f59e0b;
+  --cu-danger-soft: rgb(239 68 68 / 0.12);
+  --cu-success-bg: rgb(34 197 94 / 0.15);   --cu-success-text: #86efac;
+  --cu-warning-bg: rgb(245 158 11 / 0.15);  --cu-warning-text: #fcd34d;
+  --cu-danger-bg: rgb(239 68 68 / 0.15);    --cu-danger-text: #fca5a5;
+  --cu-info-bg: rgb(254 189 56 / 0.15);     --cu-info-text: #febd38;
+  --cu-neutral-bg: #2a2a2d;                 --cu-neutral-text: #c4c4ca;
 }
 
 /*
@@ -235,3 +265,100 @@ html.dark {
   font-weight: var(--cu-weight-medium);
   line-height: 1rem;
 }
+
+/*
+ * v1.4 shared badge: small pill, coloured text on a tint. <span class="cu-badge" data-tone="success|warning|danger|info|neutral">
+ */
+.cu-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: var(--cu-radius-full);
+  padding: 0.125rem 0.625rem;
+  font-size: var(--cu-text-xs);
+  font-weight: var(--cu-weight-medium);
+  line-height: 1rem;
+  white-space: nowrap;
+  background: var(--cu-neutral-bg);
+  color: var(--cu-neutral-text);
+}
+.cu-badge[data-tone="success"] { background: var(--cu-success-bg); color: var(--cu-success-text); }
+.cu-badge[data-tone="warning"] { background: var(--cu-warning-bg); color: var(--cu-warning-text); }
+.cu-badge[data-tone="danger"]  { background: var(--cu-danger-bg);  color: var(--cu-danger-text); }
+.cu-badge[data-tone="info"]    { background: var(--cu-info-bg);    color: var(--cu-info-text); }
+
+/*
+ * v1.4 shared toast, all four apps: top-right, 4 s, thin countdown bar, pauses on hover, X to close, newest on top.
+ * <div class="cu-toast-region" aria-live="polite">
+ *   <div class="cu-toast" data-tone="success|error|info|warning" role="status|alert">
+ *     <span class="cu-toast-icon">(lucide CheckCircle2 | XCircle | Info | TriangleAlert, 16 px)</span>
+ *     <div class="cu-toast-text">Saved.</div>
+ *     <button class="cu-toast-close" aria-label="Close">(lucide X, 14 px)</button>
+ *     <span class="cu-toast-bar"></span>
+ *   </div>
+ * </div>
+ */
+.cu-toast-region {
+  position: fixed;
+  top: var(--cu-toast-top);
+  right: 1rem;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(var(--cu-toast-w), calc(100vw - 2rem));
+  pointer-events: none;
+}
+.cu-toast {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.75rem 2.25rem 0.875rem 0.875rem;
+  border: 1px solid var(--cu-border);
+  border-radius: var(--cu-radius);
+  background: var(--cu-surface);
+  color: var(--cu-text);
+  box-shadow: var(--cu-shadow-popover);
+  font-family: var(--cu-font-sans);
+  font-size: var(--cu-text-sm);
+  line-height: 1.25rem;
+  pointer-events: auto;
+}
+.cu-toast-icon { flex: none; margin-top: 0.125rem; color: var(--cu-info-text); }
+.cu-toast[data-tone="success"] .cu-toast-icon { color: var(--cu-success-text); }
+.cu-toast[data-tone="error"] .cu-toast-icon   { color: var(--cu-danger-text); }
+.cu-toast[data-tone="warning"] .cu-toast-icon { color: var(--cu-warning-text); }
+.cu-toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cu-toast-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: inline-flex;
+  padding: 0.25rem;
+  border-radius: var(--cu-radius-sm);
+  color: var(--cu-text-faint);
+  background: transparent;
+  cursor: pointer;
+}
+.cu-toast-close:hover { background: var(--cu-hover); color: var(--cu-text); }
+.cu-toast-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  transform-origin: left;
+  background: var(--cu-accent);
+  animation: cu-toast-countdown 4s linear forwards;
+}
+.cu-toast[data-tone="success"] .cu-toast-bar { background: var(--cu-success); }
+.cu-toast[data-tone="error"] .cu-toast-bar   { background: var(--cu-danger); }
+.cu-toast[data-tone="warning"] .cu-toast-bar { background: var(--cu-warning); }
+.cu-toast:hover .cu-toast-bar { animation-play-state: paused; }
+@keyframes cu-toast-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* v1.4 popup backdrop: black 60 % + 2 px blur (all popups, confirm dialogs, Settings). Phone drawer: .cu-drawer-backdrop. */
+.cu-backdrop { background: var(--cu-backdrop); backdrop-filter: blur(var(--cu-backdrop-blur)); -webkit-backdrop-filter: blur(var(--cu-backdrop-blur)); }
+.cu-drawer-backdrop { background: var(--cu-drawer-backdrop); }

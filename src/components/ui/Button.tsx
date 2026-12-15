@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { Loader2 } from 'lucide-react';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'success' | 'gold';
@@ -28,28 +29,30 @@ export default function Button({
   href,
   ...props
 }: ButtonProps) {
+  // UI round 3: fixed heights (sm 32 / md 40 / lg 44 px), 6 px radius, colours from the Correm tokens;
+  // keyboard focus = the global :focus-visible ring (globals.css), no ring on mouse click.
   const baseStyles =
-    'font-semibold rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 active:scale-[0.98]';
+    'font-semibold rounded-cu-sm transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 whitespace-nowrap active:scale-[0.98]';
 
   const variantStyles: Record<NonNullable<ButtonProps['variant']>, string> = {
     primary:
-      'bg-navy text-white hover:bg-navy-hover focus:ring-navy/40 shadow-sm',
+      'bg-brand text-white hover:bg-brand-hover shadow-card',
     secondary:
-      'bg-slate-600 text-white hover:bg-slate-700 focus:ring-slate-500/40 shadow-sm',
+      'border border-line-strong bg-card text-body hover:bg-subtle shadow-card',
     outline:
-      'border-2 border-navy text-navy hover:bg-navy/5 focus:ring-navy/30',
+      'border border-line-strong bg-card text-body hover:bg-subtle',
     danger:
-      'bg-red-600 text-white hover:bg-red-700 focus:ring-red-500/40 shadow-sm',
+      'bg-danger text-white hover:opacity-90 shadow-card',
     success:
-      'bg-emerald-600 text-white hover:bg-emerald-700 focus:ring-emerald-500/40 shadow-sm',
+      'bg-success text-white hover:opacity-90 shadow-card',
     gold:
-      'bg-gold text-navy-dark hover:bg-gold-dark focus:ring-gold/50 shadow-sm font-bold',
+      'bg-gold text-on-gold hover:bg-gold-hover shadow-card',
   };
 
   const sizeStyles: Record<NonNullable<ButtonProps['size']>, string> = {
-    sm: 'px-3.5 py-1.5 text-sm',
-    md: 'px-5   py-2.5 text-sm',
-    lg: 'px-7   py-3.5 text-base',
+    sm: 'h-8 px-3 text-sm',
+    md: 'h-10 px-4 text-sm',
+    lg: 'h-11 px-6 text-base',
   };
 
   const combinedClass = [
@@ -63,20 +66,7 @@ export default function Button({
     .join(' ');
 
   const spinnerEl = loading ? (
-    <svg
-      className="animate-spin h-4 w-4 flex-shrink-0"
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-    >
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path
-        className="opacity-75"
-        fill="currentColor"
-        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-      />
-    </svg>
+    <Loader2 className="animate-spin h-4 w-4 flex-shrink-0" aria-hidden="true" />
   ) : null;
 
   // Render as a Next.js Link when href is supplied

@@ -5,7 +5,7 @@ import { orgPath } from '@/lib/homeOrg';
 /** `basePath`: the org's base path (lib/homeOrg.ts), so the quick links stay in that org's LOS. */
 export default function SiteFooter({ basePath = '' }: { basePath?: string }) {
   return (
-    <footer className="bg-navy-dark text-slate-400">
+    <footer className="bg-navy text-faint dark:bg-card dark:border-t dark:border-line">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8">
 
         {/* Multi-column grid */}
@@ -14,7 +14,7 @@ export default function SiteFooter({ basePath = '' }: { basePath?: string }) {
           {/* Brand */}
           <div className="col-span-2 sm:col-span-1">
             <Logo size="sm" theme="dark" />
-            <p className="mt-3 text-sm text-slate-500 leading-relaxed max-w-xs">
+            <p className="mt-3 text-sm text-muted leading-relaxed max-w-xs">
               Fast, transparent loan processing for personal and secured loans.
             </p>
           </div>
@@ -33,7 +33,7 @@ export default function SiteFooter({ basePath = '' }: { basePath?: string }) {
                 <li key={label}>
                   <Link
                     href={href}
-                    className="text-sm text-slate-400 hover:text-white transition-colors"
+                    className="text-sm text-faint hover:text-white transition-colors"
                   >
                     {label}
                   </Link>
@@ -45,7 +45,7 @@ export default function SiteFooter({ basePath = '' }: { basePath?: string }) {
 
         {/* Divider + copyright */}
         <div className="border-t border-white/[0.08] mt-10 pt-6">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             &copy; {new Date().getFullYear()} LOS. All rights reserved.
           </p>
         </div>

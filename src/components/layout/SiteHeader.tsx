@@ -3,7 +3,9 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Menu, X } from 'lucide-react';
 import Logo from './Logo';
+import ThemeToggle from './ThemeToggle';
 import { orgPath } from '@/lib/homeOrg';
 
 interface SiteHeaderProps {
@@ -33,14 +35,14 @@ function OrgName({ name, logo }: { name?: string; logo?: string | null }) {
   if (!lender) return null;
   return (
     <>
-      <span className="h-7 w-px shrink-0 bg-slate-200" aria-hidden="true" />
+      <span className="h-7 w-px shrink-0 bg-line" aria-hidden="true" />
       {logo && (
         // A small same-origin image from /api/org-logo: next/image would add nothing here.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={logo} alt="" width={28} height={28} data-testid="header-org-logo"
           className="h-7 w-7 shrink-0 rounded object-contain" />
       )}
-      <span className="min-w-0 truncate text-sm font-semibold text-slate-700 sm:text-base" title={lender} data-testid="header-org-name">
+      <span className="min-w-0 truncate text-sm font-semibold text-body sm:text-base" title={lender} data-testid="header-org-name">
         {lender}
       </span>
     </>
@@ -67,20 +69,23 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName,
   // ── Apply variant — minimal strip, no marketing nav ─────────────────────────
   if (variant === 'apply') {
     return (
-      <header className={`bg-white/95 backdrop-blur-sm border-b border-slate-100 shadow-sm ${positionClass}`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-3">
+      <header className={`bg-card/95 backdrop-blur-sm border-b border-line shadow-card ${positionClass}`}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <Link href={home} aria-label="LOS home" className="shrink-0">
               <Logo showVersion />
             </Link>
             <OrgName name={orgName} logo={orgLogo} />
           </div>
-          <Link
-            href={emiHref}
-            className="shrink-0 text-sm font-medium text-slate-500 hover:text-navy transition-colors"
-          >
-            EMI Calculator
-          </Link>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href={emiHref}
+              className="shrink-0 rounded-cu-sm px-2 py-1 text-sm font-medium text-muted hover:text-foreground transition-colors"
+            >
+              EMI Calculator
+            </Link>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
     );
@@ -88,9 +93,9 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName,
 
   // ── Public variant — three-zone desktop layout ───────────────────────────────
   return (
-    <header className={`bg-white/95 backdrop-blur-sm border-b border-slate-100 shadow-sm ${positionClass}`}>
+    <header className={`bg-card/95 backdrop-blur-sm border-b border-line shadow-card ${positionClass}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center h-[72px]">
+        <div className="flex items-center h-16">
 
           {/* Left zone — logo, flex-1 keeps center nav truly centered */}
           <div className="flex-1 min-w-0 flex items-center gap-3">
@@ -112,10 +117,10 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName,
                   key={href}
                   href={href}
                   aria-current={active ? 'page' : undefined}
-                  className={`text-sm font-medium px-4 py-2 rounded-lg transition-colors ${
+                  className={`inline-flex h-9 items-center text-sm font-medium px-4 rounded-cu-sm transition-colors ${
                     active
-                      ? 'text-navy bg-navy/[0.06]'
-                      : 'text-slate-500 hover:text-navy hover:bg-navy/[0.04]'
+                      ? 'text-accent bg-accent-soft'
+                      : 'text-muted hover:text-foreground hover:bg-subtle'
                   }`}
                 >
                   {label}
@@ -127,10 +132,11 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName,
           {/* Right zone — actions on desktop, hamburger on mobile */}
           <div className="shrink-0 md:flex-1 flex items-center justify-end">
             {/* Desktop actions */}
-            <div className="hidden md:flex items-center gap-5">
+            <div className="hidden md:flex items-center gap-3">
+              <ThemeToggle />
               <Link
                 href={applyHref}
-                className="inline-flex items-center justify-center bg-gold text-navy-dark hover:bg-gold-dark font-bold text-sm px-5 py-2 rounded-lg shadow-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-gold/50 focus:ring-offset-2 active:scale-[0.98]"
+                className="inline-flex h-10 items-center justify-center bg-gold text-on-gold hover:bg-gold-hover font-semibold text-sm px-4 rounded-cu-sm shadow-card transition-colors duration-150 active:scale-[0.98]"
               >
                 Apply Now
               </Link>
@@ -140,18 +146,14 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName,
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 text-slate-500 hover:text-navy rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="md:hidden inline-flex h-9 w-9 items-center justify-center text-muted hover:text-foreground hover:bg-subtle rounded-cu transition-colors"
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-menu"
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                {mobileMenuOpen ? (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                ) : (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                )}
-              </svg>
+              {mobileMenuOpen
+                ? <X className="w-5 h-5" aria-hidden="true" />
+                : <Menu className="w-5 h-5" aria-hidden="true" />}
             </button>
           </div>
         </div>
@@ -160,7 +162,7 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName,
         {mobileMenuOpen && (
           <nav
             id="mobile-menu"
-            className="md:hidden border-t border-slate-100 py-3"
+            className="md:hidden border-t border-line py-3"
             aria-label="Mobile navigation"
           >
             {/* Nav links */}
@@ -173,27 +175,32 @@ export default function SiteHeader({ variant = 'public', sticky = true, orgName,
                     href={href}
                     onClick={() => setMobileMenuOpen(false)}
                     aria-current={active ? 'page' : undefined}
-                    className={`flex items-center justify-between w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                    className={`flex items-center justify-between w-full h-10 px-3 rounded-cu-sm text-sm font-medium transition-colors ${
                       active
-                        ? 'text-navy bg-navy/[0.06]'
-                        : 'text-slate-600 hover:text-navy hover:bg-slate-50'
+                        ? 'text-accent bg-accent-soft'
+                        : 'text-body hover:text-foreground hover:bg-subtle'
                     }`}
                   >
                     {label}
                     {active && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-navy flex-shrink-0" aria-hidden="true" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0" aria-hidden="true" />
                     )}
                   </Link>
                 );
               })}
             </div>
 
+            {/* Light / Dark */}
+            <div className="border-t border-line py-2">
+              <ThemeToggle variant="row" />
+            </div>
+
             {/* Primary CTA */}
-            <div className="border-t border-slate-100 pt-3">
+            <div className="border-t border-line pt-3">
               <Link
                 href={applyHref}
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center w-full py-3 px-4 bg-gold text-navy-dark rounded-lg font-bold text-sm hover:bg-gold-dark transition-colors focus:outline-none focus:ring-2 focus:ring-gold/50"
+                className="flex items-center justify-center w-full h-11 px-4 bg-gold text-on-gold rounded-cu-sm font-semibold text-sm hover:bg-gold-hover transition-colors"
               >
                 Apply for Loan
               </Link>

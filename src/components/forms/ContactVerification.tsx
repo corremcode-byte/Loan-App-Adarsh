@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Mail } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import { FIELD_LABEL, REQUIRED_MARK } from '@/components/ui/fieldStyles';
 import Card, { CardTitle, CardDescription } from '@/components/ui/Card';
 import { CRM_EMAIL_RE } from '@/lib/crmRules';
 
@@ -110,10 +112,8 @@ export default function ContactVerification({
   return (
     <Card className="max-w-md mx-auto">
       <div className="text-center mb-6">
-        <div className="w-16 h-16 bg-navy/8 rounded-full flex items-center justify-center mx-auto mb-4">
-          <svg className="w-8 h-8 text-navy" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-          </svg>
+        <div className="w-16 h-16 bg-accent-soft rounded-full flex items-center justify-center mx-auto mb-4">
+          <Mail className="w-8 h-8 text-ink" aria-hidden="true" />
         </div>
         <CardTitle>Verify Your Email</CardTitle>
         <CardDescription>
@@ -124,7 +124,7 @@ export default function ContactVerification({
       </div>
 
       {notice && step === 'details' && (
-        <p className="text-sm text-amber-700 bg-amber-50 rounded-md p-3 mb-4 text-center">{notice}</p>
+        <p className="text-sm text-warning-text bg-warning-bg rounded-cu-sm p-3 mb-4 text-center" role="status">{notice}</p>
       )}
 
       {step === 'details' ? (
@@ -140,8 +140,8 @@ export default function ContactVerification({
             required
           />
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-              Mobile Number<span className="text-red-500 ml-1" aria-hidden="true">*</span>
+            <label htmlFor="mobile-number" className={FIELD_LABEL}>
+              Mobile Number<span className={REQUIRED_MARK} aria-hidden="true">*</span>
             </label>
             <div className="flex gap-2">
               <div className="w-20">
@@ -149,6 +149,7 @@ export default function ContactVerification({
               </div>
               <div className="flex-1">
                 <Input
+                  id="mobile-number"
                   type="tel"
                   placeholder="10-digit mobile number"
                   value={phoneNumber}
@@ -169,11 +170,12 @@ export default function ContactVerification({
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="text-center text-sm text-slate-500 mb-4">
+          <div className="text-center text-sm text-muted mb-4">
             Code sent to {email.trim()}
             <button
               onClick={() => { setStep('details'); setOtp(''); setErrors({}); setMessage(''); }}
-              className="text-navy hover:text-navy-hover hover:underline ml-2 font-medium transition-colors"
+              type="button"
+              className="text-accent hover:underline ml-2 font-medium transition-colors"
             >
               Change
             </button>
@@ -187,18 +189,19 @@ export default function ContactVerification({
             onChange={(e) => { setOtp(e.target.value.replace(/\D/g, '').slice(0, 6)); setErrors({}); }}
             error={errors.otp}
             maxLength={6}
-            className="text-center text-2xl tracking-widest"
+            className="text-center text-2xl! tracking-widest"
             aria-label="Verification code"
           />
           {message && !errors.otp && (
-            <p className="text-sm text-emerald-600 text-center font-medium">{message}</p>
+            <p className="text-sm text-success-text text-center font-medium">{message}</p>
           )}
           <Button onClick={verifyCode} loading={loading} fullWidth size="lg">
             Verify
           </Button>
           <button
             onClick={sendCode}
-            className="w-full text-sm text-navy hover:text-navy-hover hover:underline font-medium transition-colors disabled:text-slate-400 disabled:no-underline"
+            type="button"
+            className="w-full text-sm text-accent hover:underline font-medium transition-colors disabled:text-faint disabled:no-underline"
             disabled={loading || resendIn > 0}
           >
             {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
@@ -206,7 +209,7 @@ export default function ContactVerification({
         </div>
       )}
 
-      <p className="text-xs text-slate-400 text-center mt-5">
+      <p className="text-xs text-faint text-center mt-5">
         The code is valid for 10 minutes. Check your spam folder if it does not arrive.
       </p>
     </Card>

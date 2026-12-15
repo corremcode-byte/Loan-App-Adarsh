@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from 'next/link';
+import { CheckCircle2 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import { isOrgSlug } from '@/lib/orgs';
@@ -16,25 +17,23 @@ export default async function ThankYouPage({ searchParams }: { searchParams: Pro
   const slug = typeof org === 'string' ? org.toLowerCase() : '';
   const basePath = isOrgSlug(slug) ? orgBasePath(slug) : '';
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-page flex items-center justify-center px-4 py-12">
       <Card className="max-w-lg w-full text-center">
         <div className="py-6">
           {/* Success Icon */}
-          <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-6 ring-8 ring-emerald-50">
-            <svg className="w-10 h-10 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+          <div className="w-20 h-20 bg-success-bg rounded-full flex items-center justify-center mx-auto mb-6">
+            <CheckCircle2 className="w-10 h-10 text-success-text" strokeWidth={1.75} aria-hidden="true" />
           </div>
 
           {/* Message */}
-          <h1 className="text-2xl font-bold text-[#1E293B] mb-2">Application Submitted!</h1>
-          <p className="text-slate-500 mb-8 leading-relaxed">
+          <h1 className="text-xl font-semibold text-foreground mb-2">Application Submitted!</h1>
+          <p className="text-muted mb-8 leading-relaxed">
             Your loan application has been received. Our team will review it and get back to you shortly.
           </p>
 
           {/* Next Steps */}
-          <div className="bg-navy/5 rounded-xl p-6 mb-8 text-left border border-navy/8">
-            <h3 className="font-semibold text-navy mb-4 text-sm uppercase tracking-wide">What happens next?</h3>
+          <div className="bg-raised rounded-cu p-6 mb-8 text-left border border-line">
+            <h2 className="font-semibold text-foreground mb-4 text-sm uppercase tracking-wide">What happens next?</h2>
             <ul className="space-y-4">
               {[
                 {
@@ -51,12 +50,12 @@ export default async function ThankYouPage({ searchParams }: { searchParams: Pro
                 },
               ].map((item, i) => (
                 <li key={i} className="flex items-start gap-4">
-                  <div className="w-7 h-7 bg-navy text-white rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
+                  <div className="w-7 h-7 bg-brand text-white rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
                     {i + 1}
                   </div>
                   <div>
-                    <p className="font-semibold text-[#1E293B] text-sm">{item.title}</p>
-                    <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">{item.desc}</p>
+                    <p className="font-semibold text-foreground text-sm">{item.title}</p>
+                    <p className="text-xs text-muted mt-0.5 leading-relaxed">{item.desc}</p>
                   </div>
                 </li>
               ))}
@@ -64,9 +63,9 @@ export default async function ThankYouPage({ searchParams }: { searchParams: Pro
           </div>
 
           {/* Contact */}
-          <div className="text-xs text-slate-400 mb-8">
+          <div className="text-xs text-faint mb-8">
             <p>For queries, reach us at</p>
-            <p className="font-medium text-slate-600 mt-0.5">support@corremadvisory.com</p>
+            <p className="font-medium text-body mt-0.5">support@corremadvisory.com</p>
           </div>
 
           {/* Action Buttons */}

@@ -9,17 +9,17 @@ interface StepHeaderProps {
 
 export default function StepHeader({ eyebrow, title, description }: StepHeaderProps) {
   return (
-    <div className="mb-7">
+    <div className="mb-6">
       {eyebrow && (
-        <p className="text-xs font-semibold text-navy/60 uppercase tracking-widest mb-2">
+        <p className="text-xs font-semibold text-muted uppercase tracking-widest mb-2">
           {eyebrow}
         </p>
       )}
-      <h2 className="text-xl sm:text-2xl font-extrabold text-foreground tracking-tight">
+      <h2 className="text-xl font-semibold text-foreground">
         {title}
       </h2>
       {description && (
-        <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">{description}</p>
+        <p className="text-sm text-muted mt-1.5 leading-relaxed">{description}</p>
       )}
     </div>
   );

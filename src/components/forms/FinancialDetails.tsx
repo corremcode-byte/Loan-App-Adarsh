@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import { CheckCircle2, ChevronDown, Info, Loader2, ShieldCheck, TriangleAlert } from 'lucide-react';
 import Input from '@/components/ui/Input';
+import { FIELD_ERROR, FIELD_LABEL, REQUIRED_MARK, controlClass } from '@/components/ui/fieldStyles';
 import Select from '@/components/ui/Select';
 import { CardTitle, CardDescription } from '@/components/ui/Card';
 import { ExistingLoan } from '@/types';
@@ -229,8 +231,8 @@ export default function FinancialDetails({
 
         {/* ── GSTIN Verification — Business applicants only ── */}
         {data.occupation === 'business' && (
-          <div className="border border-gray-200 rounded-xl p-5 bg-gray-50">
-            <h4 className="text-base font-medium text-gray-900 mb-3">
+          <div className="border border-line rounded-cu p-5 bg-raised">
+            <h4 className="text-base font-semibold text-foreground mb-3">
               GSTIN Verification
             </h4>
 
@@ -255,29 +257,11 @@ export default function FinancialDetails({
                   type="button"
                   onClick={handleVerifyGstin}
                   disabled={!gstinNumber.trim() || gstinVerifying}
-                  className="w-full sm:w-auto px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                  className="inline-flex h-10 w-full sm:w-auto items-center justify-center px-4 bg-brand text-white text-sm font-semibold rounded-cu-sm hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
                 >
                   {gstinVerifying ? (
                     <span className="flex items-center gap-2">
-                      <svg
-                        className="w-4 h-4 animate-spin"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                      >
-                        <circle
-                          className="opacity-25"
-                          cx="12"
-                          cy="12"
-                          r="10"
-                          stroke="currentColor"
-                          strokeWidth="4"
-                        />
-                        <path
-                          className="opacity-75"
-                          fill="currentColor"
-                          d="M4 12a8 8 0 018-8v8H4z"
-                        />
-                      </svg>
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                       Verifying...
                     </span>
                   ) : (
@@ -289,27 +273,15 @@ export default function FinancialDetails({
 
             {/* Verification result — shown after successful simulation */}
             {gstinVerified && (
-              <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
+              <div className="mt-4 p-4 bg-success-bg border border-success/30 rounded-cu-sm">
                 <div className="flex items-center gap-2 mb-2">
-                  <svg
-                    className="w-5 h-5 text-green-500 flex-shrink-0"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-                    />
-                  </svg>
-                  <span className="text-sm font-semibold text-green-700">
+                  <ShieldCheck className="w-5 h-5 text-success flex-shrink-0" aria-hidden="true" />
+                  <span className="text-sm font-semibold text-success-text">
                     Business Verified
                   </span>
                 </div>
                 {/* TODO: Replace the placeholder value below with businessAge from the API response */}
-                <p className="text-sm text-green-600 ml-7">
+                <p className="text-sm text-success-text ml-7">
                   Business Age:{' '}
                   <span className="font-medium">4 Years</span>
                 </p>
@@ -317,21 +289,9 @@ export default function FinancialDetails({
             )}
 
             {/* Business age requirement — informational notice, always visible for business owners */}
-            <div className="mt-3 flex items-start gap-2 p-3 bg-blue-50 rounded-lg">
-              <svg
-                className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-              <p className="text-xs text-blue-700">
+            <div className="mt-3 flex items-start gap-2 p-3 bg-info-bg rounded-cu-sm">
+              <Info className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" aria-hidden="true" />
+              <p className="text-xs text-info-text">
                 Business must be at least 3 years old to be eligible for loan approval.
               </p>
             </div>
@@ -439,12 +399,12 @@ export default function FinancialDetails({
         </div>
 
         {/* ── Existing Loans Section ── */}
-        <div className="border-t pt-6">
+        <div className="border-t border-line pt-6">
           <div className="mb-6">
-            <h4 className="text-lg font-medium text-gray-900 mb-2">
+            <h4 className="text-base font-semibold text-foreground mb-2">
               Existing Loans
             </h4>
-            <p className="text-sm text-gray-500 mb-4">
+            <p className="text-sm text-muted mb-4">
               Do you have any existing loans or EMIs?
             </p>
 
@@ -452,12 +412,12 @@ export default function FinancialDetails({
               <button
                 type="button"
                 onClick={() => onHasExistingLoansChange('no')}
-                className={`flex-1 py-3 px-4 rounded-lg border-2 font-medium transition-colors ${
+                className={`flex-1 h-11 px-4 rounded-cu-sm border text-sm font-medium transition-colors ${
                   hasExistingLoans === 'no'
-                    ? 'border-blue-600 bg-blue-50 text-blue-700'
+                    ? 'border-accent bg-info-bg text-info-text'
                     : errors.hasExistingLoans
-                    ? 'border-red-400 hover:border-red-500 text-gray-700'
-                    : 'border-gray-200 hover:border-gray-300 text-gray-700'
+                    ? 'border-danger hover:border-danger text-body'
+                    : 'border-line hover:border-line-strong text-body'
                 }`}
               >
                 No
@@ -465,39 +425,44 @@ export default function FinancialDetails({
               <button
                 type="button"
                 onClick={() => onHasExistingLoansChange('yes')}
-                className={`flex-1 py-3 px-4 rounded-lg border-2 font-medium transition-colors ${
+                className={`flex-1 h-11 px-4 rounded-cu-sm border text-sm font-medium transition-colors ${
                   hasExistingLoans === 'yes'
-                    ? 'border-blue-600 bg-blue-50 text-blue-700'
+                    ? 'border-accent bg-info-bg text-info-text'
                     : errors.hasExistingLoans
-                    ? 'border-red-400 hover:border-red-500 text-gray-700'
-                    : 'border-gray-200 hover:border-gray-300 text-gray-700'
+                    ? 'border-danger hover:border-danger text-body'
+                    : 'border-line hover:border-line-strong text-body'
                 }`}
               >
                 Yes
               </button>
             </div>
             {errors.hasExistingLoans && (
-              <p className="mt-2 text-sm text-red-600">{errors.hasExistingLoans}</p>
+              <p className={FIELD_ERROR}>{errors.hasExistingLoans}</p>
             )}
           </div>
 
           {hasExistingLoans === 'yes' && (
             <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="existing-loan-count" className={FIELD_LABEL}>
                 How many existing loans do you have?
               </label>
-              <select
-                value={loanCount}
-                onChange={(e) => setLoanCount(parseInt(e.target.value) || 0)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value={0}>Select number of loans</option>
-                {[1, 2, 3, 4, 5].map((num) => (
-                  <option key={num} value={num}>
-                    {num} {num === 1 ? 'loan' : 'loans'}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  id="existing-loan-count"
+                  value={loanCount}
+                  onChange={(e) => setLoanCount(parseInt(e.target.value) || 0)}
+                  className={`${controlClass()} appearance-none`}
+                  style={{ paddingRight: '2.5rem' }}
+                >
+                  <option value={0}>Select number of loans</option>
+                  {[1, 2, 3, 4, 5].map((num) => (
+                    <option key={num} value={num}>
+                      {num} {num === 1 ? 'loan' : 'loans'}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+              </div>
             </div>
           )}
 
@@ -506,9 +471,9 @@ export default function FinancialDetails({
               {data.existingLoans.map((loan, index) => (
                 <div
                   key={index}
-                  className="p-4 border border-gray-200 rounded-lg bg-gray-50"
+                  className="p-4 border border-line rounded-cu-sm bg-raised"
                 >
-                  <h5 className="font-medium text-gray-800 mb-4">
+                  <h5 className="font-medium text-foreground mb-4">
                     Loan {index + 1} Details
                   </h5>
                   <div className="space-y-4">
@@ -527,29 +492,17 @@ export default function FinancialDetails({
                       <div>
                         <label
                           htmlFor={`outstanding-amount-${index}`}
-                          className="block text-sm font-medium text-gray-700 mb-1"
+                          className={FIELD_LABEL}
                         >
                           Outstanding Loan Amount
-                          <span className="text-red-500 ml-1">*</span>
+                          <span className={REQUIRED_MARK} aria-hidden="true">*</span>
                           {/* Info icon + tooltip */}
                           <span className="relative inline-block ml-1.5 align-middle group">
-                            <svg
-                              className="w-4 h-4 text-gray-400 cursor-help"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                              />
-                            </svg>
-                            <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 px-3 py-2 bg-gray-800 text-white text-xs rounded-lg leading-relaxed opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-20 text-center shadow-lg">
+                            <Info className="w-4 h-4 text-faint cursor-help" aria-hidden="true" />
+                            <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 px-3 py-2 bg-card text-foreground border border-line text-xs font-normal rounded-cu-sm leading-relaxed opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-20 text-center shadow-popover">
                               Outstanding Loan Amount is the remaining amount that is still left to be repaid on your existing loan.
                               {/* Downward arrow */}
-                              <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-800" />
+                              <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-card" />
                             </span>
                           </span>
                         </label>
@@ -607,11 +560,11 @@ export default function FinancialDetails({
               ))}
 
               {data.existingLoans.some((loan) => loan.emi > 0) && (
-                <div className="flex justify-between p-4 bg-blue-50 rounded-lg">
-                  <span className="font-medium text-blue-800">
+                <div className="flex justify-between p-4 bg-info-bg rounded-cu-sm">
+                  <span className="font-medium text-info-text">
                     Total Monthly EMI Obligation
                   </span>
-                  <span className="font-semibold text-blue-800">
+                  <span className="font-semibold text-info-text">
                     {formatINR(totalEMI)}
                   </span>
                 </div>
@@ -620,22 +573,10 @@ export default function FinancialDetails({
           )}
 
           {hasExistingLoans === 'no' && (
-            <div className="p-4 bg-green-50 rounded-lg text-center">
-              <svg
-                className="w-8 h-8 text-green-500 mx-auto mb-2"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-              <p className="text-green-700 font-medium">No existing loans</p>
-              <p className="text-sm text-green-600">
+            <div className="p-4 bg-success-bg rounded-cu-sm text-center">
+              <CheckCircle2 className="w-8 h-8 text-success mx-auto mb-2" aria-hidden="true" />
+              <p className="text-success-text font-medium">No existing loans</p>
+              <p className="text-sm text-success-text">
                 This improves your loan eligibility
               </p>
             </div>
@@ -643,12 +584,12 @@ export default function FinancialDetails({
         </div>
 
         {/* ── CIBIL Score Section ── */}
-        <div className="border-t pt-6">
+        <div className="border-t border-line pt-6">
           <div className="mb-4">
-            <h4 className="text-lg font-medium text-gray-900 mb-1">
+            <h4 className="text-base font-semibold text-foreground mb-1">
               CIBIL Score
             </h4>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-muted">
               Enter your credit score. A score of 700 or above is required to proceed.
             </p>
           </div>
@@ -679,21 +620,9 @@ export default function FinancialDetails({
 
           {/* Success — score meets the threshold */}
           {data.cibilScore >= 700 && (
-            <div className="mt-3 flex items-center gap-3 p-4 bg-green-50 rounded-lg">
-              <svg
-                className="w-5 h-5 text-green-500 flex-shrink-0"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-              <p className="text-sm font-medium text-green-700">
+            <div className="mt-3 flex items-center gap-3 p-4 bg-success-bg rounded-cu-sm">
+              <CheckCircle2 className="w-5 h-5 text-success flex-shrink-0" aria-hidden="true" />
+              <p className="text-sm font-medium text-success-text">
                 Your CIBIL score meets the minimum requirement. You may continue.
               </p>
             </div>
@@ -702,21 +631,9 @@ export default function FinancialDetails({
           {/* Warning — score entered but below threshold.
               Hidden once the parent sets errors.cibilScore (red Input error takes over). */}
           {data.cibilScore > 0 && data.cibilScore < 700 && !errors.cibilScore && (
-            <div className="mt-3 flex items-start gap-3 p-4 bg-yellow-50 rounded-lg">
-              <svg
-                className="w-5 h-5 text-yellow-500 flex-shrink-0 mt-0.5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                />
-              </svg>
-              <p className="text-sm text-yellow-700">
+            <div className="mt-3 flex items-start gap-3 p-4 bg-warning-bg rounded-cu-sm">
+              <TriangleAlert className="w-5 h-5 text-warning flex-shrink-0 mt-0.5" aria-hidden="true" />
+              <p className="text-sm text-warning-text">
                 Minimum required CIBIL score is 700. Your current score of{' '}
                 <span className="font-semibold">{data.cibilScore}</span> does not meet
                 this requirement.
