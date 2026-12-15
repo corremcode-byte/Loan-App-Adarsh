@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import Link from 'next/link';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import { isOrgSlug } from '@/lib/orgs';
 import { orgBasePath, orgPath } from '@/lib/homeOrg';
+
+export const metadata: Metadata = { title: "Thank You" };
 
 /**
  * After an application. `?org=<slug>` (set by the apply form of /<slug>/apply)

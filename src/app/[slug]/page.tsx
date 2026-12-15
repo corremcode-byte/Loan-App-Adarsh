@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import { connection } from 'next/server';
 import HomeContent from '@/components/home/HomeContent';
-import { renderOrgPage } from '@/components/home/orgPages';
+import { orgPageMetadata, renderOrgPage } from '@/components/home/orgPages';
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  return orgPageMetadata((await params).slug, "Home");
+}
 
 /**
  * los.../<slug> : the org's LOS home page, the link that is shared ("Apply"
