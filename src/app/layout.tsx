@@ -9,7 +9,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Loan Application Portal",
+  // Browser tab: "<Page> - LOS" (pages set their own title; the home page is absolute, being in this segment).
+  title: { default: "LOS", template: "%s - LOS" },
   description: "Apply for personal and secured loans with easy online process",
 };
 
