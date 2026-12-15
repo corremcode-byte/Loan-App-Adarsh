@@ -10,7 +10,7 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
   },
   "dependencies": {
-    "lucide-react": "^1.22.0",
+    "lucide-react": "^1.46.0",
     "mongoose": "^9.13.2",
     "next": "16.5.0",
     "nodemailer": "^10.6.3",
