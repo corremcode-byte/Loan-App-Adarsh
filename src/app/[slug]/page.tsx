@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { connection } from 'next/server';
 import HomeContent from '@/components/home/HomeContent';
 import { renderOrgPage } from '@/components/home/orgPages';
+
+export const metadata: Metadata = { title: "Home" };
 
 /**
  * los.../<slug> : the org's LOS home page, the link that is shared ("Apply"
