@@ -102,10 +102,17 @@ describe('links stay in the org', () => {
     expect(links).toEqual(['/test-lender', '/test-lender/emi-calculator']);
   });
 
+  it('the footer shows the contact email', () => {
+    const html = renderToStaticMarkup(createElement(SiteFooter));
+    expect(html).toContain('Contact');
+    expect(html).toContain('href="mailto:contact@corremadvisory.com"');
+    expect(html).toContain('>contact@corremadvisory.com</a>');
+  });
+
   it('footer quick links follow the org too', () => {
     const links = hrefs(renderToStaticMarkup(createElement(SiteFooter, { basePath: '/test-lender' })));
-    expect(links).toEqual(['/test-lender', '/test-lender/apply', '/test-lender/emi-calculator']);
-    expect(hrefs(renderToStaticMarkup(createElement(SiteFooter)))).toEqual(['/', '/apply', '/emi-calculator']);
+    expect(links).toEqual(['/test-lender', '/test-lender/apply', '/test-lender/emi-calculator', 'mailto:contact@corremadvisory.com']);
+    expect(hrefs(renderToStaticMarkup(createElement(SiteFooter)))).toEqual(['/', '/apply', '/emi-calculator', 'mailto:contact@corremadvisory.com']);
   });
 });
 
