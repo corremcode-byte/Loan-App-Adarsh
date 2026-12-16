@@ -27,10 +27,10 @@ describe('money', () => {
 
 describe('dates in IST', () => {
   it('formats dates and date+time in IST', () => {
-    expect(formatDate('2026-01-05')).toBe('05 Jan 2026');
-    expect(formatDate('2026-01-04T20:00:00Z')).toBe('05 Jan 2026'); // 01:30 IST next day
-    expect(formatDateTime('2026-01-05T05:12:00Z')).toBe('05 Jan 2026, 10:42 AM');
-    expect(formatDateTime('2026-01-05T12:12:00Z')).toBe('05 Jan 2026, 05:42 PM');
+    expect(formatDate('2026-01-05')).toBe('5 Jan 2026');
+    expect(formatDate('2026-01-04T20:00:00Z')).toBe('5 Jan 2026'); // 01:30 IST next day
+    expect(formatDateTime('2026-01-05T05:12:00Z')).toBe('5 Jan 2026, 10:42 AM');
+    expect(formatDateTime('2026-01-05T12:12:00Z')).toBe('5 Jan 2026, 5:42 PM');
     expect(formatDate(null)).toBe('—');
     expect(formatDate('nope')).toBe('—');
   });
@@ -43,7 +43,7 @@ describe('relative', () => {
     expect(formatRelative(new Date(now.getTime() - 5 * 60e3), now)).toBe('5m ago');
     expect(formatRelative(new Date(now.getTime() - 3 * 3600e3), now)).toBe('3h ago');
     expect(formatRelative(new Date(now.getTime() - 2 * 86400e3), now)).toBe('2d ago');
-    expect(formatRelative('2026-01-01T00:00:00Z', now)).toBe('01 Jan 2026');
+    expect(formatRelative('2026-01-01T00:00:00Z', now)).toBe('1 Jan 2026');
   });
 });
 
@@ -53,5 +53,21 @@ describe('dd/mm/yyyy input', () => {
     expect(parseInputDate('05/01/2026')).toBe('2026-01-05');
     expect(parseInputDate('31/02/2026')).toBeNull();
     expect(parseInputDate('2026-01-05')).toBeNull();
+  });
+});
+
+describe('UI standard v1.2 date rules (formatters v1.5)', () => {
+  it('uses a fixed 3-letter month (never "Sept") and no zero padding', () => {
+    expect(formatDate('2026-09-01')).toBe('1 Sep 2026');
+    expect(formatDate('2026-12-16')).toBe('16 Dec 2026');
+    expect(formatDateTime('2026-09-01T03:35:00Z')).toBe('1 Sep 2026, 9:05 AM');
+    expect(formatDateTime('2026-09-01T18:30:00Z')).toBe('2 Sep 2026, 12:00 AM');
+    expect(formatDateTime('2026-09-01T06:30:00Z')).toBe('1 Sep 2026, 12:00 PM');
+  });
+
+  it('says "just now" below 45 seconds, then minutes', () => {
+    const now = new Date('2026-12-16T12:00:00Z');
+    expect(formatRelative(new Date(now.getTime() - 44_000), now)).toBe('just now');
+    expect(formatRelative(new Date(now.getTime() - 45_000), now)).toBe('1m ago');
   });
 });

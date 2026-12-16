@@ -1,5 +1,5 @@
 /*
- * Correm shared formatters v1.4 (UI round 3) — the SAME behaviour in LOS, LMS, CRM and Console.
+ * Correm shared formatters v1.5 (UI standard v1.2 §28; v1.4 = UI round 3) — the SAME behaviour in LOS, LMS, CRM and Console.
  * TypeScript port of deploy-today/ui-round3/shared/correm-format.js: only the types differ, the outputs are identical.
  *
  *   formatINR(100000)              -> "₹1,00,000"
@@ -8,15 +8,17 @@
  *   formatINR(-500)                -> "-₹500"
  *   formatINR(null)                -> "—"
  *   formatINRCompact(250000)       -> "₹2.5 L"   formatINRCompact(600000000) -> "₹60.0 Cr"
- *   formatDate("2026-01-05")       -> "05 Jan 2026"   (IST)
- *   formatDateTime(date)           -> "05 Jan 2026, 10:42 AM" (IST)
- *   formatRelative(date, now)      -> "just now" | "5m ago" | "3h ago" | "2d ago" | "05 Jan 2026" (7 days and older)
+ *   formatDate("2026-01-05")       -> "5 Jan 2026"    (IST; day not padded, 3-letter month: "Sep", never "Sept")
+ *   formatDateTime(date)           -> "5 Jan 2026, 9:05 AM" (IST; hour not padded)
+ *   formatRelative(date, now)      -> "just now" (< 45 s) | "5m ago" | "3h ago" | "2d ago" | "5 Jan 2026" (7 days and older)
  *   toInputDate("2026-01-05")      -> "05/01/2026"    parseInputDate("05/01/2026") -> "2026-01-05" (null if invalid)
  *
  * Never "Rs.", never "$", no space after ₹. Time zone is always Asia/Kolkata (IST), whatever the browser's is.
  */
 const TZ = 'Asia/Kolkata';
 const EMPTY = '—';
+// Fixed month names: Intl's short month differs by ICU version ("Sep" vs "Sept"), so it is never used.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 type Amount = number | string | null | undefined;
 type DateLike = Date | string | number | null | undefined;
@@ -65,23 +67,23 @@ function parts(d: Date, opts: Intl.DateTimeFormatOptions): Record<string, string
 export function formatDate(value: DateLike): string {
   const d = toDate(value);
   if (!d) return EMPTY;
-  const p = parts(d, { day: '2-digit', month: 'short', year: 'numeric' });
-  return `${p.day} ${p.month} ${p.year}`;
+  const p = parts(d, { day: 'numeric', month: 'numeric', year: 'numeric' });
+  return `${Number(p.day)} ${MONTHS[Number(p.month) - 1]} ${p.year}`;
 }
 
 export function formatDateTime(value: DateLike): string {
   const d = toDate(value);
   if (!d) return EMPTY;
-  const p = parts(d, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
-  return `${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute} ${String(p.dayPeriod).toUpperCase()}`;
+  const p = parts(d, { day: 'numeric', month: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12' });
+  return `${Number(p.day)} ${MONTHS[Number(p.month) - 1]} ${p.year}, ${Number(p.hour)}:${p.minute} ${String(p.dayPeriod).toUpperCase()}`;
 }
 
 export function formatRelative(value: DateLike, now: Date = new Date()): string {
   const d = toDate(value);
   if (!d) return EMPTY;
   const sec = Math.max(0, Math.floor((now.getTime() - d.getTime()) / 1000));
-  if (sec < 60) return 'just now';
-  if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
+  if (sec < 45) return 'just now';
+  if (sec < 3600) return `${Math.max(1, Math.floor(sec / 60))}m ago`;
   if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
   if (sec < 7 * 86400) return `${Math.floor(sec / 86400)}d ago`;
   return formatDate(d);
