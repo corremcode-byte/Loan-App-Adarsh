@@ -42,7 +42,7 @@ export default function Button({
     outline:
       'border border-line-strong bg-card text-body hover:bg-subtle',
     danger:
-      'bg-danger text-white hover:opacity-90 shadow-card',
+      'bg-danger-fill text-white hover:bg-danger-hover shadow-card',
     success:
       'bg-success text-white hover:opacity-90 shadow-card',
     gold:

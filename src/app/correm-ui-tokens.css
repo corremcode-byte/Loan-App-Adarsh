@@ -1,20 +1,23 @@
 /*
- * Correm UI tokens v1.4 (15 Dec 2026; v1.1 = thin macOS-style scrollbars, v1.2 = collapsed sidebar "icon rail",
- * v1.3 = ONE brand blue + yellow for all four apps, taken from the Console: --cu-blue / --cu-yellow,
- * v1.4 = status tints, warning, danger-soft, focus ring, popup backdrop, toast + bell panel sizes and the shared
- * .cu-toast / .cu-badge / .cu-backdrop classes, so the four apps stop typing these colours by hand).
+ * Correm UI tokens v2.0 (16 Dec 2026) = UI standard v1.2 (docs/common-ui-checklist-v1.2.md) phase 1: COLOURS ONLY.
+ * Every colour is the standard's value (brand navy #283568 / yellow #F7B235, neutrals, status colours, the brand
+ * accent: navy marks in light, yellow marks in dark) and the contrast failures are fixed (form-field border
+ * #858FA0, no more "faint" #94A3B8 text). New code uses the standard's names (--cu-surface-0…3, --cu-text-primary…,
+ * --cu-accent-*, --cu-*-500 / *-50); the v1.x names below are aliases of them, so existing classes keep working.
+ * Sizes, fonts, radii, the rail, toast and badge rules are unchanged here (later phases).
+ * History: v1.1 thin scrollbars, v1.2 sidebar "icon rail", v1.3 one brand blue + yellow, v1.4 status tints,
+ * focus ring, backdrop, toast / bell sizes and the shared .cu-toast / .cu-badge / .cu-backdrop classes.
  * The SAME file, byte for byte, in Correm Console, Lender CRM, LMS and LOS:
  *   Console  src/app/correm-ui-tokens.css
  *   CRM      frontend/src/styles/correm-ui-tokens.css
  *   LMS      frontend/styles/correm-ui-tokens.css
  *   LOS      src/app/correm-ui-tokens.css
- * Source copy: deploy-today/correm-ui-tokens.css. Master look = LMS (deploy-today/LMS_UI_GUIDE.md).
- * Change a value here and copy the file to all four apps together; each app's Tailwind config / CSS reads these.
- * Brand colours: use var(--cu-blue) / var(--cu-yellow) (or the app's Tailwind alias for them) for every brand
- * blue / yellow (wordmark, logo, primary button, brand accents); never a hard-coded hex or a Tailwind blue-900 / yellow-500.
- * Dark mode: the `dark` class on <html> (all four apps toggle it the same way). Default = light.
- * Shared behaviour (v1.4, deploy-today/ui-round3/SPEC.md): toasts top-right 4 s; bell panel 384 px, "9+";
- * money "₹1,00,000" (never "Rs." / "$"); dates "05 Jan 2026" / "05 Jan 2026, 10:42 AM" in IST; input dd/mm/yyyy.
+ * Source copy: deploy-today/correm-ui-tokens.css. Change a value here and copy the file to all four apps together;
+ * each app's Tailwind config / CSS reads these. Never a hard-coded brand hex in components.
+ * Dark mode: the `dark` class on <html> (all four apps toggle it the same way). Which mode is the default is the
+ * app's choice (standard: dark for Console, CRM and LMS; LOS public pages stay light).
+ * Shared behaviour: toasts top-right 4 s; bell panel 384 px, "9+"; money "₹1,00,000" (never "Rs." / "$");
+ * dates "5 Jan 2026" / "5 Jan 2026, 9:05 AM" in IST (shared formatters v1.5); input dd/mm/yyyy.
  */
 :root {
   /* Type: Inter, 14 px body. */
@@ -57,44 +60,75 @@
   --cu-duration: 150ms;
   --cu-ease: cubic-bezier(0.4, 0, 0.2, 1);
 
-  /* Brand (v1.3): the Console's blue and yellow, the same in all four apps. */
-  --cu-blue: #223265;           /* Correm navy (Console logo / primary) */
-  --cu-yellow: #febd38;         /* Correm logo yellow */
+  /* Brand (UI standard §2.2), fixed in every mode: logo mark, every solid button, toasts, today's date. */
+  --cu-blue: #283568;           /* brand navy */
+  --cu-yellow: #f7b235;         /* brand yellow (never text on white: 1.85:1) */
+  --cu-brand-navy: var(--cu-blue);
+  --cu-brand-navy-hover: #1f2954;
+  --cu-brand-yellow: var(--cu-yellow);
+  --cu-button-edge: transparent;  /* dark: 1px white 30 % edge on navy buttons */
 
-  /* Colours, light. */
-  --cu-brand: var(--cu-blue);   /* primary buttons */
-  --cu-brand-hover: #1c2a54;
-  --cu-wordmark: var(--cu-blue);          /* "Correm" / "Lender", and the one-word "LMS" / "LOS" */
-  --cu-wordmark-accent: var(--cu-yellow); /* second word: "Console" / "CRM" */
-  --cu-accent: #2563eb;         /* active nav text, links, focus */
-  --cu-accent-soft: #eff6ff;    /* active / hover nav background */
-  --cu-page: #f9fafb;           /* content background */
-  --cu-surface: #ffffff;        /* topbar, sidebar, cards, menus */
-  --cu-raised: #f8fafc;
-  --cu-hover: #f1f5f9;          /* icon-button hover, profile card */
-  --cu-border: #e2e8f0;
-  --cu-border-strong: #cbd5e1;  /* input / secondary button border */
-  --cu-text: #0f172a;
-  --cu-text-body: #374151;      /* nav items */
-  --cu-text-muted: #64748b;     /* breadcrumb, descriptions */
-  --cu-text-faint: #94a3b8;     /* version, section labels, icons */
-  --cu-table-head-from: #dbeafe;
-  --cu-table-head-to: #bfdbfe;
-  --cu-table-head-text: #1e3a8a;
-  --cu-success: #16a34a;
-  --cu-danger: #dc2626;
+  /* Neutrals (§2.1), light. */
+  --cu-surface-0: #ffffff;      /* cards, dialogs, menus, inputs, top bar, sidebar */
+  --cu-surface-1: #f5f6fa;      /* page, table header, hover row, quiet tiles */
+  --cu-surface-2: #eef0f5;      /* hover fill, active nav item, neutral badge, pills */
+  --cu-surface-3: #e2e6ee;      /* progress tracks, skeletons, stronger hover */
+  --cu-border: #e2e8f0;         /* hairlines: cards, tables, dividers */
+  --cu-border-hover: #cbd5e1;   /* the standard's border-strong: card hover border, dashed zero tiles */
+  --cu-border-control: #858fa0; /* form-field border, 3.26:1 on white (WCAG 1.4.11) */
+  --cu-text-primary: #263238;   /* 13.16:1 on white */
+  --cu-text-secondary: #475569; /* labels, table headers, idle nav */
+  --cu-text-muted: #64748b;     /* captions, meta, placeholders, icons: 4.76:1 on white */
+  --cu-text-muted-on-1: #637289;  /* muted text on surface-1 (4.52:1) */
+  --cu-text-muted-on-2: #5f6e84;  /* muted text on surface-2 (4.55:1) */
 
-  /* v1.4: status = coloured text on a light tint (badges, alerts, toasts). Never a solid fill with white text. */
-  --cu-warning: #d97706;
-  --cu-danger-soft: #fef2f2;      /* Log Out hover, danger menu items */
-  --cu-success-bg: #f0fdf4;  --cu-success-text: #15803d;
-  --cu-warning-bg: #fffbeb;  --cu-warning-text: #b45309;
-  --cu-danger-bg: #fef2f2;   --cu-danger-text: #b91c1c;
-  --cu-info-bg: #eff6ff;     --cu-info-text: #1d4ed8;
-  --cu-neutral-bg: #f1f5f9;  --cu-neutral-text: #475569;
+  /* Accent (§2.3) = the brand accent: navy fills; navy marks in light, yellow marks in dark. */
+  --cu-accent-fill: #283568;    /* selected pills, checked boxes, switches, selected date (not buttons) */
+  --cu-accent-fill-hover: #1f2954;
+  --cu-accent-muted: #283568;   /* accent text, icons, links, focus ring */
+  --cu-accent-subtle: #eceef7;  /* selected / highlighted tint: active tab, info badge */
+  --cu-accent-100: #d8dcee;     /* avatar fill */
+  --cu-on-accent: #ffffff;
+  --cu-accent-edge: transparent;
+  --cu-accent-bar: #283568;     /* hand-drawn bars */
+
+  /* Status (§2.2), fixed: never follows the accent. */
+  --cu-danger-fill: #d92d43;    --cu-danger-hover: #b91c38;
+  --cu-danger-muted: #c21f3a;   --cu-danger-subtle: #fdeef0;
+  --cu-warning-fill: #8a5a00;   --cu-warning-500: #94600a;  --cu-warning-50: #fdf3e6;
+  --cu-success-500: #0f7a42;    --cu-success-50: #eafaf0;
+  --cu-info-500: #1d5fc4;       --cu-info-50: #eaf1fd;      /* fixed blue status (not the accent) */
+
+  /* v1.x names: aliases of the values above (same element, so html.dark re-resolves them). */
+  --cu-brand: var(--cu-brand-navy);              /* primary buttons */
+  --cu-brand-hover: var(--cu-brand-navy-hover);
+  --cu-wordmark: var(--cu-blue);
+  --cu-wordmark-accent: var(--cu-brand-yellow);
+  --cu-accent: var(--cu-accent-muted);           /* active nav icon, links, focus */
+  --cu-accent-soft: var(--cu-accent-subtle);
+  --cu-page: var(--cu-surface-1);
+  --cu-surface: var(--cu-surface-0);
+  --cu-raised: var(--cu-surface-1);
+  --cu-hover: var(--cu-surface-2);
+  --cu-border-strong: var(--cu-border-control);  /* input / outline-control border */
+  --cu-text: var(--cu-text-primary);
+  --cu-text-body: var(--cu-text-secondary);
+  --cu-text-faint: var(--cu-text-muted);         /* v1.x #94a3b8 failed contrast (2.56:1) */
+  --cu-table-head-from: var(--cu-surface-1);
+  --cu-table-head-to: var(--cu-surface-1);
+  --cu-table-head-text: var(--cu-text-secondary);
+  --cu-success: var(--cu-success-500);
+  --cu-danger: var(--cu-danger-muted);           /* danger text, icons, error borders (fills: --cu-danger-fill) */
+  --cu-warning: var(--cu-warning-500);
+  --cu-danger-soft: var(--cu-danger-subtle);     /* Log out hover, danger menu items */
+  --cu-success-bg: var(--cu-success-50);    --cu-success-text: var(--cu-success-500);
+  --cu-warning-bg: var(--cu-warning-50);    --cu-warning-text: var(--cu-warning-500);
+  --cu-danger-bg: var(--cu-danger-subtle);  --cu-danger-text: var(--cu-danger-muted);
+  --cu-info-bg: var(--cu-accent-subtle);    --cu-info-text: var(--cu-accent-muted);   /* "info" follows the accent */
+  --cu-neutral-bg: var(--cu-surface-2);     --cu-neutral-text: var(--cu-text-secondary);
 
   /* v1.4: focus (keyboard only, :focus-visible), popups, toasts, bell. */
-  --cu-focus-ring: var(--cu-accent);
+  --cu-focus-ring: var(--cu-accent-muted);
   --cu-backdrop: rgb(0 0 0 / 0.6);          /* popups: + backdrop-filter blur(var(--cu-backdrop-blur)) */
   --cu-backdrop-blur: 2px;
   --cu-drawer-backdrop: rgb(0 0 0 / 0.5);   /* phone drawer: no blur */
@@ -104,35 +138,37 @@
 }
 
 html.dark {
-  /* Dark = black + grey; Correm yellow marks the active item; solid buttons stay navy. */
-  --cu-brand: #2b3f78;
-  --cu-brand-hover: #34508f;
-  --cu-wordmark: #f4f4f5;
-  --cu-accent: #febd38;
-  --cu-accent-soft: rgb(254 189 56 / 0.1);
-  --cu-page: #232326;
-  --cu-surface: #1c1c1e;
-  --cu-raised: #232326;
-  --cu-hover: #2a2a2d;
-  --cu-border: #2f2f33;
-  --cu-border-strong: #3f3f45;
-  --cu-text: #f4f4f5;
-  --cu-text-body: #e4e4e7;
-  --cu-text-muted: #a1a1aa;
-  --cu-text-faint: #8a8a92;
-  --cu-table-head-from: #2a2a2d;
-  --cu-table-head-to: #2a2a2d;
-  --cu-table-head-text: #f4f4f5;
-  --cu-success: #22c55e;
-  --cu-danger: #f87171;
+  /* Dark (§2.1-2.3): near-black page, navy fills keep a visible edge, every accent mark is yellow. */
+  --cu-button-edge: rgb(255 255 255 / 0.3);
+  --cu-surface-0: #1b1c1e;
+  --cu-surface-1: #141416;
+  --cu-surface-2: #26272a;
+  --cu-surface-3: #333438;
+  --cu-border: #2c2d30;
+  --cu-border-hover: #414246;
+  --cu-border-control: #2c2d30;
+  --cu-text-primary: #f1f1f2;
+  --cu-text-secondary: #c4c5c9;
+  --cu-text-muted: #9a9ba0;     /* 6.15:1 on surface-0 */
+  --cu-text-muted-on-1: #9a9ba0;
+  --cu-text-muted-on-2: #9a9ba0;
 
-  --cu-warning: #f59e0b;
-  --cu-danger-soft: rgb(239 68 68 / 0.12);
-  --cu-success-bg: rgb(34 197 94 / 0.15);   --cu-success-text: #86efac;
-  --cu-warning-bg: rgb(245 158 11 / 0.15);  --cu-warning-text: #fcd34d;
-  --cu-danger-bg: rgb(239 68 68 / 0.15);    --cu-danger-text: #fca5a5;
-  --cu-info-bg: rgb(254 189 56 / 0.15);     --cu-info-text: #febd38;
-  --cu-neutral-bg: #2a2a2d;                 --cu-neutral-text: #c4c4ca;
+  --cu-accent-fill: #283568;
+  --cu-accent-fill-hover: #1f2954;
+  --cu-accent-muted: #f7b235;   /* navy marks would be 1.5:1 on the dark page */
+  --cu-accent-subtle: #1f2440;
+  --cu-accent-100: #28305a;
+  --cu-on-accent: #ffffff;
+  --cu-accent-edge: rgb(247 178 53 / 0.5);
+  --cu-accent-bar: #f7b235;
+
+  --cu-danger-fill: #d23440;    --cu-danger-hover: #b91c38;
+  --cu-danger-muted: #f0868c;   --cu-danger-subtle: #2a1618;
+  --cu-warning-fill: #8a5a00;   --cu-warning-500: #e0a33a;  --cu-warning-50: #2a2010;
+  --cu-success-500: #3fbf70;    --cu-success-50: #10231b;
+  --cu-info-500: #6ea8f5;       --cu-info-50: #14213a;
+
+  --cu-wordmark: var(--cu-text-primary);
 }
 
 /*
@@ -142,12 +178,12 @@ html.dark {
  * where the webkit pseudo-elements don't exist (Firefox). Don't set them anywhere else in the apps.
  */
 :root {
-  --cu-scrollbar-thumb: rgb(0 0 0 / 0.22);
-  --cu-scrollbar-thumb-hover: rgb(0 0 0 / 0.4);
+  --cu-scrollbar-thumb: rgb(0 0 0 / 0.25);
+  --cu-scrollbar-thumb-hover: rgb(0 0 0 / 0.45);
 }
 html.dark {
-  --cu-scrollbar-thumb: rgb(255 255 255 / 0.2);
-  --cu-scrollbar-thumb-hover: rgb(255 255 255 / 0.38);
+  --cu-scrollbar-thumb: rgb(255 255 255 / 0.25);
+  --cu-scrollbar-thumb-hover: rgb(255 255 255 / 0.45);
 }
 ::-webkit-scrollbar {
   width: 8px;

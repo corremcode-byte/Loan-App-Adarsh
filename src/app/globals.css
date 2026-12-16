@@ -46,6 +46,8 @@
   --color-warning-bg:    var(--cu-warning-bg);
   --color-warning-text:  var(--cu-warning-text);
   --color-danger:        var(--cu-danger);
+  --color-danger-fill:   var(--cu-danger-fill);  /* tokens v2.0: solid danger buttons (white text) */
+  --color-danger-hover:  var(--cu-danger-hover);
   --color-danger-soft:   var(--cu-danger-soft);
   --color-danger-bg:     var(--cu-danger-bg);
   --color-danger-text:   var(--cu-danger-text);
