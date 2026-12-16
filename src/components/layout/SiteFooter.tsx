@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Mail } from 'lucide-react';
 import Logo from './Logo';
 import { orgPath } from '@/lib/homeOrg';
 
@@ -9,7 +10,7 @@ export default function SiteFooter({ basePath = '' }: { basePath?: string }) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8">
 
         {/* Multi-column grid */}
-        <div className="grid grid-cols-2 gap-8 sm:gap-12">
+        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 sm:gap-12">
 
           {/* Brand */}
           <div className="col-span-2 sm:col-span-1">
@@ -40,6 +41,20 @@ export default function SiteFooter({ basePath = '' }: { basePath?: string }) {
                 </li>
               ))}
             </ul>
+          </div>
+
+          {/* Contact */}
+          <div className="col-span-2 sm:col-span-1">
+            <p className="text-white/50 text-xs font-semibold uppercase tracking-widest mb-4">
+              Contact
+            </p>
+            <a
+              href="mailto:contact@corremadvisory.com"
+              className="inline-flex items-center gap-2 text-sm text-faint hover:text-white transition-colors break-all"
+            >
+              <Mail aria-hidden size={16} className="shrink-0" />
+              contact@corremadvisory.com
+            </a>
           </div>
         </div>
 
