@@ -288,6 +288,57 @@ describe('suite mode on', () => {
     expect((await orgCall(77, 'restore', '', `?commit=${sha}`)).status).toBe(409);
   });
 
+  it('org name follows the suite on sign-in; the Console storage quota is ignored in suite mode', async () => {
+    await signIn(identity({ orgName: 'Acme Lending Pvt Ltd' }));
+    const d = await store.db();
+    expect((await d.collection('orgs').findOne({ suiteOrgId: 77 }))?.name).toBe('Acme Lending Pvt Ltd');
+    await d.collection('orgs').updateOne({ suiteOrgId: 77 }, { $set: { storage: { blocked: true, filesUsedBytes: 10, filesLimitBytes: 10 } } });
+    const orgs = await import('@/lib/orgs');
+    const info = await orgs.findOrgBySlug('acme');
+    expect(info?.storage).toEqual({ blocked: false });
+    expect(orgs.storageRefusal(info!, 1_000_000)).toBeNull();
+    suiteOff();
+    const standalone = await orgs.findOrgBySlug('acme');
+    expect(standalone?.storage.blocked).toBe(true);
+    suiteOn();
+    await signIn();
+  });
+
+  it('map_suite_orgs: explicit map only, dry run by default, --apply needs --i-have-backup, refuses conflicts', async () => {
+    const fs = await import('fs');
+    const os = await import('os');
+    const d = await store.db();
+    const uid = crypto.randomUUID();
+    await d.collection('orgs').insertOne({ _id: uid as never, slug: 'beta-finance', name: 'Beta', status: 'active', apps: { los: true } });
+    const script = path.join(ROOT, 'scripts/suite/map_suite_orgs.mjs');
+    const mapFile = path.join(os.tmpdir(), `los-map-${uid}.json`);
+    const run = (map: unknown, extra: string[] = []) => {
+      fs.writeFileSync(mapFile, JSON.stringify(map));
+      try {
+        return { code: 0, out: execFileSync(process.execPath, [script, '--map', mapFile, ...extra], { env: process.env, cwd: ROOT, stdio: 'pipe' }).toString() };
+      } catch (e) {
+        const err = e as { status: number; stderr: Buffer; stdout: Buffer };
+        return { code: err.status, out: `${err.stdout}${err.stderr}` };
+      }
+    };
+    const good = [{ orgUid: uid, slug: 'beta-finance', suiteOrgId: 88 }, { slug: 'correm', suiteOrgId: 15 }];
+    const dry = run(good);
+    expect(dry.code).toBe(0);
+    expect(dry.out).toMatch(/link beta-finance .* -> suite org 88/);
+    expect(dry.out).toMatch(/home org record will be created/);
+    expect(await d.collection('orgs').countDocuments({ suiteOrgId: { $in: [15, 88] } })).toBe(0);
+    expect(run(good, ['--apply']).code).toBe(2);
+    expect(run([{ slug: 'beta-finance', suiteOrgId: 77 }]).out).toMatch(/already linked/);
+    expect(run([{ orgUid: uid, slug: 'acme', suiteOrgId: 89 }]).out).toMatch(/different orgs|another orgUid/);
+    expect(run([{ slug: 'no-such-org', suiteOrgId: 90 }]).out).toMatch(/no LOS org/);
+    expect(run(good, ['--apply', '--i-have-backup']).code).toBe(0);
+    expect(await d.collection('orgs').findOne({ _id: uid as never })).toMatchObject({ suiteOrgId: 88 });
+    expect(await d.collection('orgs').findOne({ slug: 'correm' })).toMatchObject({ suiteOrgId: 15, _id: '0578570a-d049-4f4a-99b4-d1b3dea67e20' });
+    expect(run(good, ['--unmap', '--apply', '--i-have-backup']).code).toBe(0);
+    expect(await d.collection('orgs').countDocuments({ suiteOrgId: { $in: [15, 88] } })).toBe(0);
+    fs.rmSync(mapFile, { force: true });
+  });
+
   it('unsigned org calls are refused', async () => {
     const res = await routes.orgAction.POST(req('/api/public/suite/orgs/77/delete', { method: 'POST' }), { params: Promise.resolve({ org: '77', action: 'delete' }) });
     expect(res.status).toBe(401);

@@ -8,9 +8,9 @@
 #   (`ss -ltnp | grep 7176`). MongoDB is never published.
 # - Networks: `internal` (this stack only) on the fixed subnet 10.210.176.0/24, and the suite's shared network
 #   `correm-suite` (created by the platform; external here), where the platform reaches LOS as
-#   http://los-gateway:7176 (the registry's internal_url = catalog port 7176) for org summary/export/delete/restore and
-#   suite events. Only los-app joins correm-suite; MongoDB stays on `internal`.
-# - The app listens on 7176 inside the container too (PORT), so the internal_url and the host port are the same number.
+#   http://los-gateway:3000 (the registry's internal_url = the platform catalogue's port for `los`, 3000) for org
+#   summary/export/delete/restore and suite events. Only los-app joins correm-suite; MongoDB stays on `internal`.
+# - The app listens on 3000 inside the container (as the image's own healthcheck expects); the host sees it on 7176.
 # - deploy/prod/los.env: as on Hostinger, plus SUITE_URL, SUITE_APP_ID=los, SUITE_APP_SECRET, PUBLIC_URL and
 #   SECURE_COOKIES=1 (deploy/setup-env.sh writes them from the platform's connect-suite output). Without them the app
 #   runs standalone (no staff sign-in, Console routes on), exactly as today.
@@ -49,8 +49,8 @@ services:
     environment:
       NODE_ENV: production
       HOSTNAME: 0.0.0.0
-      PORT: "7176"
-    ports: ["127.0.0.1:7176:7176"]
+      PORT: "3000"
+    ports: ["127.0.0.1:7176:3000"]
     depends_on:
       los-mongo: { condition: service_healthy }
     networks:
@@ -59,7 +59,7 @@ services:
         aliases: [los-gateway]
     logging: { driver: local, options: { max-size: "5m", max-file: "2" } }
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7176/api/health > /dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health > /dev/null || exit 1"]
       <<: *health
 
 networks:

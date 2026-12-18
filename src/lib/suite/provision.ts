@@ -40,6 +40,9 @@ export async function ensureOrg(suiteOrgId: number, suiteOrgName: string): Promi
   const found = await linkedOrg(suiteOrgId);
   if (found) {
     if (found.suiteDeletedAt) throw new Refused("This organisation's LOS data has been deleted.", 410);
+    // The suite owns the org's name: follow a rename on every sign-in (and tenant event that carries it).
+    const name = (suiteOrgName || '').trim().slice(0, 255);
+    if (name.length >= 2 && name !== found.name) await Org.updateOne({ _id: found._id }, { $set: { name } });
     return found._id;
   }
   const name = (suiteOrgName || `Organisation ${suiteOrgId}`).trim().slice(0, 255);
