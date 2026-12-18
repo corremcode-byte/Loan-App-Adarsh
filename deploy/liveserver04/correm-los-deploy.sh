@@ -103,7 +103,9 @@ if switch_to "$SHA"; then
   # Keep the newest $KEEP sha images plus live and previous; the rest go.
   keep_re="sha-($SHA|${LIVE:-none})"
   docker image ls --format '{{.Tag}} {{.CreatedAt}}' correm-los-app | grep '^sha-' | sort -k2 -r | awk '{print $1}' \
-    | grep -Ev "^($keep_re)$" | tail -n +"$KEEP" | while read -r t; do docker image rm "correm-los-app:$t" >/dev/null 2>&1 || true; done
+    | { grep -Ev "^($keep_re)$" || true; } | tail -n +"$KEEP" | while read -r t; do docker image rm "correm-los-app:$t" >/dev/null 2>&1 || true; done
+  # (grep -v finding nothing - e.g. the first deploy, one image - must not end the run: set -e + pipefail made it exit 1
+  #  AFTER live-sha was written, 18 Dec 2026.)
   log "live: $SHA"
   exit 0
 fi
