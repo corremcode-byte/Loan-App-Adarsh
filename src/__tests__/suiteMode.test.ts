@@ -152,6 +152,17 @@ describe('suite mode on', () => {
     expect(await store.suiteReady()).toBe(true);
   });
 
+  it('the shared-secret ops routes (CRM retry/status/sync) are off in suite mode unless LOS_OPS_ROUTES=1', async () => {
+    const retry = await import('../app/api/integrations/crm/retry/route');
+    process.env.CRM_RETRY_CRON_SECRET = 'c'.repeat(40);
+    const call = () => retry.POST(new Request('http://localhost/api/integrations/crm/retry', { method: 'POST', headers: { 'x-cron-secret': 'c'.repeat(40) } }));
+    expect((await call()).status).toBe(404);
+    process.env.LOS_OPS_ROUTES = '1';
+    expect((await call()).status).toBe(200);
+    delete process.env.LOS_OPS_ROUTES;
+    delete process.env.CRM_RETRY_CRON_SECRET;
+  });
+
   it('the Console routes are gone in suite mode', async () => {
     const id = crypto.randomUUID();
     const res = await routes.consolePut.PUT(new Request(`http://localhost/api/internal/console/orgs/${id}`, { method: 'PUT', body: '{}' }), { params: Promise.resolve({ id }) });
