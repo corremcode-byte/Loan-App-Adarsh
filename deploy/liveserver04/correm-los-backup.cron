@@ -1,0 +1,7 @@
+# /etc/cron.d/correm-los-backup on liveserver04 (install by hand, owner's OK; NOT installed by any script):
+#   sudo install -m 644 -o root -g root deploy/liveserver04/correm-los-backup.cron /etc/cron.d/correm-los-backup
+# Nightly mongodump of LOS (applications, orgs, GridFS documents, logos) at 21:50 UTC = 03:20 IST, 14 kept
+# (deploy/backup.sh). The Console's backups run at 21:40/21:45 UTC: this one starts after them.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+50 21 * * * root cd /opt/correm-los && BACKUP_DIR=/var/backups/correm-los KEEP_BACKUPS=14 bash deploy/backup.sh >> /var/log/correm-los-backup.log 2>&1

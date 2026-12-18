@@ -42,7 +42,7 @@ services:
 
   los-app:
     build: { context: .., dockerfile: Dockerfile }
-    image: correm-los-app
+    image: correm-los-app:${LOS_TAG:-current}
     restart: unless-stopped
     init: true
     env_file: [prod/los.env]
