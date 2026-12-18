@@ -11,6 +11,7 @@ import dbConnect from '@/lib/mongodb';
 import Application from '@/models/Application';
 import { mapApplicationToCrmIntake, pushToCrm, getCrmConfig, type CrmPushResult, type LosApplicationForCrm, type FetchLike } from '@/lib/crmClient';
 import { checkDbGuard } from '@/lib/dbGuard';
+import { crmLinkFor } from '@/lib/suite/crmLink';
 
 export const MAX_CRM_ATTEMPTS = 10;
 const LEASE_MS = 60_000;
@@ -71,7 +72,11 @@ async function syncApplicationUnsafe(id: string, { force = false, now = new Date
     return { outcome: 'skipped', reason: 'in-progress' };
   }
 
-  const result: CrmPushResult = await pushToCrm(mapApplicationToCrmIntake(claimed), config, fetchImpl ? { fetchImpl } : {});
+  // Suite mode: only inside the application's own suite org, and only when it has Lender CRM (lib/suite/crmLink.ts).
+  const link = await crmLinkFor(String(claimed.orgUid ?? ''), { now: now.getTime() });
+  const result: CrmPushResult = link.ok
+    ? await pushToCrm(mapApplicationToCrmIntake(claimed), { ...config, extraHeaders: link.headers }, fetchImpl ? { fetchImpl } : {})
+    : { ok: false, retryable: link.retryable, error: link.error };
 
   if (result.ok) {
     await Application.updateOne({ _id: id }, {

@@ -19,10 +19,10 @@ export const dynamic = 'force-dynamic';
  */
 async function view(orgUid: string, base: string) {
   await dbConnect();
-  const o = await Org.findById(orgUid, { slug: 1, name: 1, status: 1, apps: 1, suiteDeletedAt: 1, 'logo.sha256': 1 }).lean();
+  const o = await Org.findById(orgUid, { slug: 1, name: 1, status: 1, apps: 1, suiteDeletedAt: 1, orgSuspended: 1, 'logo.sha256': 1 }).lean();
   if (!o || o.suiteDeletedAt) return null;
   return {
-    name: o.name, slug: o.slug, publicLink: o.status === 'active', losOn: !!o.apps?.los,
+    name: o.name, slug: o.slug, publicLink: o.status === 'active', losOn: !!o.apps?.los && !o.orgSuspended,
     link: `${base}${orgBasePath(o.slug) || '/'}`, hasLogo: !!o.logo?.sha256,
     logoPreview: o.logo?.sha256 ? `/api/suite/org/logo?v=${o.logo.sha256.slice(0, 16)}` : null,
   };

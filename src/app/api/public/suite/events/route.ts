@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSuiteSignature } from '@/lib/suite/http';
-import { ensureOrg, setLosOn } from '@/lib/suite/provision';
+import { ensureOrg, renameOrg, setLosOn, setOrgSuspended } from '@/lib/suite/provision';
 import { endForOrg, endForUser, endForUserInOrg } from '@/lib/suite/sessions';
 import { suiteReady } from '@/lib/suite/store';
 
@@ -12,6 +12,10 @@ import { suiteReady } from '@/lib/suite/store';
  *                                       (the public link itself stays as the org admin set it)
  *   tenant.suspended / tenant.deleted   LOS off for the org (its public link shows "not active") and its sessions end.
  *                                       Data is removed only by the operator console's permanent delete (backup first).
+ *   org.renamed {org_id, name}          the LOS org follows the suite name (public pages show it)
+ *   org.suspended {org_id}              an operator suspended the org: its public link stops ("not active"), sessions end
+ *   org.resumed {org_id}                served again (the link as the org admin set it)
+ * (correm-platform docs/lending-app-links.md; org_id is read from data, else from the event.)
  * Anything else: 204, ignored.
  */
 const id = (v: unknown) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : null; };
@@ -37,6 +41,13 @@ export async function POST(request: Request) {
       case 'tenant.resumed':
         if (org) { await ensureOrg(org, typeof data.org_name === 'string' ? data.org_name : ''); await setLosOn(org, true); }
         break;
+      case 'org.renamed': {
+        const o = id(data.org_id) ?? org;
+        if (o && typeof data.name === 'string') await renameOrg(o, data.name);
+        break;
+      }
+      case 'org.suspended': { const o = id(data.org_id) ?? org; if (o) { await setOrgSuspended(o, true); await endForOrg(o); } break; }
+      case 'org.resumed': { const o = id(data.org_id) ?? org; if (o) await setOrgSuspended(o, false); break; }
       case 'tenant.suspended':
       case 'tenant.deleted':
         if (org) { await setLosOn(org, false); await endForOrg(org); }

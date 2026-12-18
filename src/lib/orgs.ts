@@ -29,6 +29,8 @@ export interface OrgInfo {
   storage: { blocked: boolean; filesUsedBytes?: number; filesLimitBytes?: number };
   /** The public URL of the org's logo (GET /api/org-logo/<slug>), or null when it has none. */
   logoUrl: string | null;
+  /** Suite: an operator suspended the whole org (org.suspended); nothing is served for it meanwhile. */
+  suspended?: boolean;
 }
 
 const BUILT_IN_CORREM: OrgInfo = {
@@ -48,6 +50,7 @@ const toInfo = (o: IOrg): OrgInfo => ({
     ? { blocked: false }
     : { blocked: o.storage?.blocked === true, filesUsedBytes: o.storage?.filesUsedBytes, filesLimitBytes: o.storage?.filesLimitBytes },
   logoUrl: orgLogoUrl(o.slug, o.logo?.sha256),
+  ...(o.orgSuspended ? { suspended: true } : {}),
 });
 
 /** The org record without the logo's bytes (only GET /api/org-logo reads those). */
@@ -69,7 +72,7 @@ export async function findOrgByUid(orgUid: string): Promise<OrgInfo | null> {
   return orgUid === CORREM_ORG_UID ? BUILT_IN_CORREM : null;
 }
 
-export const takesApplications = (org: OrgInfo): boolean => org.status === 'active' && org.apps.los;
+export const takesApplications = (org: OrgInfo): boolean => org.status === 'active' && org.apps.los && !org.suspended;
 
 export type PublicOrgPage =
   | { state: 'not-found' }

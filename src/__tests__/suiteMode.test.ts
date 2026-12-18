@@ -234,6 +234,19 @@ describe('suite mode on', () => {
     expect((await (await store.db()).collection('orgs').findOne({ suiteOrgId: 77 }))?.apps.los).toBe(false);
     expect((await ev({ type: 'tenant.resumed', org_id: 77, data: {} })).status).toBe(204);
     expect((await (await store.db()).collection('orgs').findOne({ suiteOrgId: 77 }))?.apps.los).toBe(true);
+    // Operator-level org events (platform docs/lending-app-links.md).
+    const orgs = await import('@/lib/orgs');
+    const { token: t2 } = await signIn(identity({ user: 601 }));
+    expect((await ev({ type: 'org.renamed', org_id: 77, data: { org_id: 77, name: 'Acme Renamed' } })).status).toBe(204);
+    expect((await (await store.db()).collection('orgs').findOne({ suiteOrgId: 77 }))?.name).toBe('Acme Renamed');
+    expect((await ev({ type: 'org.suspended', org_id: 77, data: { org_id: 77 } })).status).toBe(204);
+    const susp = await orgs.findOrgByUid(String((await (await store.db()).collection('orgs').findOne({ suiteOrgId: 77 }))!._id));
+    expect(susp?.suspended).toBe(true);
+    expect(orgs.takesApplications({ ...susp!, status: 'active', apps: { los: true, crm: false, lms: false } })).toBe(false);
+    expect((await (await routes.status.GET(req('/api/auth/status', { headers: staff(t2) }))).json()).signed_in).toBe(false);
+    expect((await signIn()).res.headers.get('location')).toMatch(/no-access/);
+    expect((await ev({ type: 'org.resumed', org_id: 77, data: { org_id: 77 } })).status).toBe(204);
+    expect((await (await store.db()).collection('orgs').findOne({ suiteOrgId: 77 }))?.orgSuspended).toBeUndefined();
   });
 
   it('logout needs X-App-Request and ends the session', async () => {
@@ -364,6 +377,59 @@ describe('suite mode on', () => {
     expect(run(good, ['--unmap', '--apply', '--i-have-backup']).code).toBe(0);
     expect(await d.collection('orgs').countDocuments({ suiteOrgId: { $in: [15, 88] } })).toBe(0);
     fs.rmSync(mapFile, { force: true });
+  });
+
+  it('LOS -> Lender CRM: a suite token for (org, lendercrm) only; refused or unlinked = not sent, retryable', async () => {
+    const link = await import('@/lib/suite/crmLink');
+    const { pushToCrm } = await import('@/lib/crmClient');
+    const d = await store.db();
+    const orgUid = String((await d.collection('orgs').findOne({ suiteOrgId: 77 }))!._id);
+    link.clearCrmLinkCache();
+    const calls: Array<{ url: string; body: unknown; sig: string }> = [];
+    let answer: () => Response = () => new Response(JSON.stringify({ token: 'tok-77', expires_in: 300 }), { status: 200 });
+    const spy = jest.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
+      calls.push({ url: String(url), body: JSON.parse(String(init?.body)), sig: (init?.headers as Record<string, string>)['x-suite-app'] });
+      return answer();
+    });
+    try {
+      const ok = await link.crmLinkFor(orgUid);
+      expect(ok).toEqual({ ok: true, headers: { authorization: 'Suite tok-77', 'x-suite-org': '77' } });
+      expect(calls).toHaveLength(1);
+      expect(calls[0].url).toBe('https://suite.example.test/suite/tokens');
+      expect(calls[0].body).toEqual({ audience: 'lendercrm', org_id: 77 });
+      expect(calls[0].sig).toMatch(/^los:\d+:[0-9a-f]{64}$/);
+      await link.crmLinkFor(orgUid);
+      expect(calls).toHaveLength(1); // reused for 4 minutes
+      link.clearCrmLinkCache();
+      answer = () => new Response(JSON.stringify({ error: 'This organisation does not use lendercrm' }), { status: 403 });
+      expect(await link.crmLinkFor(orgUid)).toMatchObject({ ok: false, retryable: true, error: expect.stringMatching(/both LOS and Lender CRM/) });
+      const unlinked = crypto.randomUUID();
+      await d.collection('orgs').insertOne({ _id: unlinked as never, slug: 'gamma-co', name: 'Gamma', status: 'active', apps: { los: true } });
+      expect(await link.crmLinkFor(unlinked)).toMatchObject({ ok: false, retryable: true, error: expect.stringMatching(/not linked/) });
+    } finally {
+      spy.mockRestore();
+      link.clearCrmLinkCache();
+    }
+    // The headers travel with the push (next to the intake key and HMAC).
+    const seen: Record<string, string>[] = [];
+    await pushToCrm({ externalId: 'x' }, { url: 'https://crm.example.test/intake', apiKey: 'k', hmacSecret: 's'.repeat(32), extraHeaders: { authorization: 'Suite tok-77', 'x-suite-org': '77' } },
+      { fetchImpl: async (_u, init) => { seen.push(init.headers as Record<string, string>); return new Response(JSON.stringify({ lead: { id: 'L1' } }), { status: 201 }); } });
+    expect(seen[0]).toMatchObject({ authorization: 'Suite tok-77', 'x-suite-org': '77', 'x-api-key': 'k' });
+    expect(seen[0]['x-signature']).toMatch(/^[0-9a-f]{64}$/);
+    // Standalone: no suite call at all.
+    suiteOff();
+    expect(await link.crmLinkFor(orgUid)).toEqual({ ok: true, headers: {} });
+    suiteOn();
+  });
+
+  it('the in-app CRM retry: on by default in suite mode (10 min), off standalone, LOS_CRM_RETRY_INTERVAL_MIN overrides', async () => {
+    const { retryIntervalMs, runCrmRetryOnce } = await import('@/lib/crmRetryScheduler');
+    expect(retryIntervalMs({ ...SUITE_ENV })).toBe(600_000);
+    expect(retryIntervalMs({})).toBeNull();
+    expect(retryIntervalMs({ LOS_CRM_RETRY_INTERVAL_MIN: '5' })).toBe(300_000);
+    expect(retryIntervalMs({ ...SUITE_ENV, LOS_CRM_RETRY_INTERVAL_MIN: 'off' })).toBeNull();
+    const r = await runCrmRetryOnce();
+    expect(r).not.toBeNull();
   });
 
   it('unsigned org calls are refused', async () => {

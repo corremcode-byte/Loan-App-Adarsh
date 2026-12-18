@@ -30,9 +30,9 @@ export function slugCandidates(name: string, suiteOrgId: number): string[] {
 
 export const slugAllowed = (slug: string): boolean => isOrgSlug(slug) && !RESERVED_SLUGS.has(slug) && slug !== homeOrgSlug();
 
-export async function linkedOrg(suiteOrgId: number): Promise<Pick<IOrg, '_id' | 'slug' | 'name' | 'status' | 'apps' | 'suiteDeletedAt'> | null> {
+export async function linkedOrg(suiteOrgId: number): Promise<Pick<IOrg, '_id' | 'slug' | 'name' | 'status' | 'apps' | 'suiteDeletedAt' | 'orgSuspended'> | null> {
   await dbConnect();
-  return Org.findOne({ suiteOrgId }, { _id: 1, slug: 1, name: 1, status: 1, apps: 1, suiteDeletedAt: 1 }).lean();
+  return Org.findOne({ suiteOrgId }, { _id: 1, slug: 1, name: 1, status: 1, apps: 1, suiteDeletedAt: 1, orgSuspended: 1 }).lean();
 }
 
 /** The LOS org of a suite org, created on first use. Returns its orgUid. */
@@ -40,6 +40,7 @@ export async function ensureOrg(suiteOrgId: number, suiteOrgName: string): Promi
   const found = await linkedOrg(suiteOrgId);
   if (found) {
     if (found.suiteDeletedAt) throw new Refused("This organisation's LOS data has been deleted.", 410);
+    if (found.orgSuspended) throw new Refused('This organisation is suspended in the Correm Suite.', 403);
     // The suite owns the org's name: follow a rename on every sign-in (and tenant event that carries it).
     const name = (suiteOrgName || '').trim().slice(0, 255);
     if (name.length >= 2 && name !== found.name) await Org.updateOne({ _id: found._id }, { $set: { name } });
@@ -64,6 +65,21 @@ export async function ensureOrg(suiteOrgId: number, suiteOrgName: string): Promi
     }
   }
   throw new Refused('LOS could not set up this organisation (no free link name). Ask the Correm team.', 409);
+}
+
+/** org.suspended / org.resumed: the whole org stopped or served again by a suite operator. */
+export async function setOrgSuspended(suiteOrgId: number, suspended: boolean): Promise<boolean> {
+  await dbConnect();
+  const r = await Org.updateOne({ suiteOrgId, suiteDeletedAt: { $exists: false } }, suspended ? { $set: { orgSuspended: true } } : { $unset: { orgSuspended: 1 } });
+  return r.matchedCount > 0;
+}
+
+/** org.renamed: the suite owns the name. */
+export async function renameOrg(suiteOrgId: number, name: string): Promise<boolean> {
+  const n = (name || '').trim().slice(0, 255);
+  if (n.length < 2) return false;
+  await dbConnect();
+  return (await Org.updateOne({ suiteOrgId, suiteDeletedAt: { $exists: false } }, { $set: { name: n } })).matchedCount > 0;
 }
 
 /** Tenant events: LOS on/off for the org (off = its public link shows "not active"; nothing is deleted). */
