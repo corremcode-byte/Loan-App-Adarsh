@@ -18,6 +18,15 @@ export interface IOrg {
   storage?: { blocked: boolean; filesUsedBytes?: number; filesLimitBytes?: number };
   /** The org's logo from the Console (lib/orgLogo.ts); absent = none. Read without `data` except by GET /api/org-logo. */
   logo?: OrgLogo;
+  /**
+   * Suite mode (lib/suite/): the Correm Suite organisation this org is (one each way). Its unique index comes only from
+   * scripts/suite/001_suite_collections.mjs (owner runs it), never from the schema, so a deploy changes no index.
+   */
+  suiteOrgId?: number;
+  /** Set by the suite's permanent org delete: from then on the org's link and sign-in answer "gone". */
+  suiteDeletedAt?: Date;
+  /** Suite event org.suspended / org.resumed: an operator suspended the whole org; its public link stops meanwhile. */
+  orgSuspended?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -54,6 +63,9 @@ const OrgSchema = new Schema<IOrg>(
       ),
       required: false,
     },
+    suiteOrgId: { type: Number, required: false },
+    suiteDeletedAt: { type: Date, required: false },
+    orgSuspended: { type: Boolean, required: false },
   },
   { timestamps: true, collection: 'orgs' },
 );

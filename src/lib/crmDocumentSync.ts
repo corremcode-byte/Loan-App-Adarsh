@@ -20,6 +20,7 @@ import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import Application, { type IApplicationDocument } from '@/models/Application';
 import { getCrmConfig, pushDocumentToCrm, type FetchLike } from '@/lib/crmClient';
+import { crmLinkFor } from '@/lib/suite/crmLink';
 import { checkDbGuard } from '@/lib/dbGuard';
 import { MAX_CRM_ATTEMPTS, crmBackoffMs } from '@/lib/crmSync';
 import { readDocumentForCrmPush, deleteDocument } from '@/lib/documentStore';
@@ -96,9 +97,11 @@ async function syncOneDocument(appId: string, orgUid: string, doc: LeanDoc, { no
   }
   if (!bytes) return fail(false, 'The file is no longer stored in LOS');
 
+  const link = await crmLinkFor(orgUid, { now: now.getTime() });
+  if (!link.ok) return fail(link.retryable, link.error);
   const result = await pushDocumentToCrm(
     { externalId: appId, orgUid, kind: doc.kind, clientDocumentId: doc.clientDocumentId, filename: doc.filename, contentType: doc.contentType, bytes },
-    config,
+    { ...config, extraHeaders: link.headers },
     fetchImpl ? { fetchImpl } : {}
   );
   if (!result.ok) return fail(result.retryable, result.error, result.retryAfterSeconds);

@@ -17,6 +17,7 @@ import Org, { type IOrg } from '@/models/Org';
 import { CORREM_ORG_UID } from '@/lib/orgIds';
 import { homeOrgSlug } from '@/lib/homeOrg';
 import { orgLogoUrl } from '@/lib/orgLogo';
+import { suiteEnabled } from '@/lib/suite/config';
 
 export { CORREM_ORG_UID };
 // The Console's slug rule (3-40 characters, a-z 0-9 and single hyphens).
@@ -28,6 +29,8 @@ export interface OrgInfo {
   storage: { blocked: boolean; filesUsedBytes?: number; filesLimitBytes?: number };
   /** The public URL of the org's logo (GET /api/org-logo/<slug>), or null when it has none. */
   logoUrl: string | null;
+  /** Suite: an operator suspended the whole org (org.suspended); nothing is served for it meanwhile. */
+  suspended?: boolean;
 }
 
 const BUILT_IN_CORREM: OrgInfo = {
@@ -42,8 +45,12 @@ export const isOrgSlug = (s: unknown): s is string => typeof s === 'string' && S
 const toInfo = (o: IOrg): OrgInfo => ({
   orgUid: o._id, slug: o.slug, name: o.name, status: o.status,
   apps: { los: !!o.apps?.los, crm: !!o.apps?.crm, lms: !!o.apps?.lms },
-  storage: { blocked: o.storage?.blocked === true, filesUsedBytes: o.storage?.filesUsedBytes, filesLimitBytes: o.storage?.filesLimitBytes },
+  // Suite mode: the Console's storage quota is gone (owner, 18 Dec): whatever it last sent is ignored, never "storage full".
+  storage: suiteEnabled()
+    ? { blocked: false }
+    : { blocked: o.storage?.blocked === true, filesUsedBytes: o.storage?.filesUsedBytes, filesLimitBytes: o.storage?.filesLimitBytes },
   logoUrl: orgLogoUrl(o.slug, o.logo?.sha256),
+  ...(o.orgSuspended ? { suspended: true } : {}),
 });
 
 /** The org record without the logo's bytes (only GET /api/org-logo reads those). */
@@ -65,7 +72,7 @@ export async function findOrgByUid(orgUid: string): Promise<OrgInfo | null> {
   return orgUid === CORREM_ORG_UID ? BUILT_IN_CORREM : null;
 }
 
-export const takesApplications = (org: OrgInfo): boolean => org.status === 'active' && org.apps.los;
+export const takesApplications = (org: OrgInfo): boolean => org.status === 'active' && org.apps.los && !org.suspended;
 
 export type PublicOrgPage =
   | { state: 'not-found' }
