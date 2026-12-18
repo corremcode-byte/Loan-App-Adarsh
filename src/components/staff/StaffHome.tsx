@@ -16,12 +16,16 @@ export default function StaffHome({ isAdmin }: { isAdmin: boolean }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = async () => {
-    const r = await fetch('/api/suite/org');
-    const d = await r.json().catch(() => null);
-    if (r.ok && d?.org) { setOrg(d.org); setSlug(d.org.slug); } else setMessage(d?.error || 'Could not load the settings.');
+  const fetchOrg = () => fetch('/api/suite/org').then(async (r) => ({ ok: r.ok, d: await r.json().catch(() => null) }));
+  const show = ({ ok, d }: { ok: boolean; d: { org?: OrgView; error?: string } | null }) => {
+    if (ok && d?.org) { setOrg(d.org); setSlug(d.org.slug); } else setMessage(d?.error || 'Could not load the settings.');
   };
-  useEffect(() => { void load(); }, []);
+  const load = async () => show(await fetchOrg());
+  useEffect(() => {
+    let live = true;
+    fetchOrg().then((x) => { if (live) show(x); });
+    return () => { live = false; };
+  }, []);
 
   const run = async (req: Promise<Response>, done: string) => {
     setBusy(true); setMessage('');
