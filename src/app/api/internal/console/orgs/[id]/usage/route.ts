@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { suiteEnabled } from '@/lib/suite/config';
 import { checkConsoleSignature, isOrgUid, orgUsage } from '@/lib/consoleLink';
 import { findOrgByUid } from '@/lib/orgs';
 
@@ -7,6 +8,8 @@ import { findOrgByUid } from '@/lib/orgs';
  * bytes of their stored documents, for the Console dashboard. Signed.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  // Suite mode: orgs come from the suite, the Correm Console is shut down; this route is gone.
+  if (suiteEnabled()) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const signed = checkConsoleSignature(request, '');
   if (!signed.ok) return NextResponse.json({ error: signed.message }, { status: signed.status });
   const { id } = await params;
