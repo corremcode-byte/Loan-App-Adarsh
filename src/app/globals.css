@@ -136,3 +136,10 @@ input[type='number'] {
   animation: skeleton-shimmer 1.5s infinite;
   border-radius: var(--cu-radius-sm);
 }
+
+/* ─── Staff confirm popups (native <dialog>): the shared popup backdrop ─── */
+dialog.cu-dialog::backdrop {
+  background: var(--cu-backdrop);
+  backdrop-filter: blur(var(--cu-backdrop-blur));
+  -webkit-backdrop-filter: blur(var(--cu-backdrop-blur));
+}

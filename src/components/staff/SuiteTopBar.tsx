@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Logo from '@/components/layout/Logo';
 import ThemeToggle from '@/components/layout/ThemeToggle';
+import { Grip } from 'lucide-react';
 
 interface LauncherApp { id: string; name: string; url?: string; open_url?: string }
 
@@ -56,9 +57,7 @@ export default function SuiteTopBar({ name, orgName, suiteUrl }: { name: string;
           <div className="relative">
             <button type="button" onClick={toggleApps} aria-label="Switch app" aria-haspopup="menu" aria-expanded={open === 'apps'}
               className="flex h-9 w-9 items-center justify-center rounded-xl border" style={{ borderColor: 'var(--cu-border)' }}>
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                {[4, 12, 20].flatMap((y) => [4, 12, 20].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="2" />))}
-              </svg>
+              <Grip className="h-4 w-4" aria-hidden="true" />
             </button>
             {open === 'apps' && (
               <div role="menu" className="absolute right-0 top-[calc(100%+10px)] z-50 w-64 rounded-xl p-2" style={menu}>
@@ -72,7 +71,7 @@ export default function SuiteTopBar({ name, orgName, suiteUrl }: { name: string;
           </div>
           <div className="relative">
             <button type="button" onClick={() => setOpen(open === 'me' ? null : 'me')} aria-label="Account" aria-haspopup="menu" aria-expanded={open === 'me'}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold" style={{ background: 'var(--cu-avatar, var(--cu-blue))', color: '#fff' }}>
+              className="flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold" style={{ background: 'var(--cu-avatar, var(--cu-blue))', color: 'white' }}>
               {initials}
             </button>
             {open === 'me' && (
