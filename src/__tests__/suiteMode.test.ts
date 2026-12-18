@@ -83,6 +83,7 @@ beforeAll(async () => {
     org: await import('../app/api/suite/org/route'),
     events: await import('../app/api/public/suite/events/route'),
     orgAction: await import('../app/api/public/suite/orgs/[org]/[action]/route'),
+    logo: await import('../app/api/suite/org/logo/route'),
     consolePut: await import('../app/api/internal/console/orgs/[id]/route'),
   };
 });
@@ -195,6 +196,32 @@ describe('suite mode on', () => {
     expect(ok.status).toBe(200);
     expect(await ok.json()).toMatchObject({ org: { slug: 'acme', publicLink: true } });
     expect((await routes.org.GET(req('/api/suite/org'))).status).toBe(401);
+  });
+
+  it('logo: admins upload PNG/JPEG/WEBP up to 200 KB (sniffed, never SVG), members only see it, own org only', async () => {
+    const member = (await signIn()).token;
+    const admin = (await signIn(identity({ user: 503, role: 'admin', orgRole: 'member' }))).token;
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), crypto.randomBytes(64)]);
+    const put = (token: string, body: Buffer, h: Record<string, string> = { 'x-app-request': '1' }) =>
+      routes.logo.PUT(req('/api/suite/org/logo', { method: 'PUT', headers: staff(token, h), body: new Uint8Array(body) }));
+    expect((await put(member, png)).status).toBe(403);
+    expect((await put(admin, png, {})).status).toBe(403);
+    expect((await put(admin, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'))).status).toBe(422);
+    expect((await put(admin, Buffer.concat([png, Buffer.alloc(200 * 1024)]))).status).toBe(413);
+    const ok = await put(admin, png);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ logo: { mime: 'image/png', size: png.length } });
+    const view = await (await routes.org.GET(req('/api/suite/org', { headers: staff(member) }))).json();
+    expect(view.org.logoPreview).toMatch(/^\/api\/suite\/org\/logo\?v=[0-9a-f]{16}$/);
+    const img = await routes.logo.GET(req('/api/suite/org/logo', { headers: staff(member) }));
+    expect(img.headers.get('content-type')).toBe('image/png');
+    expect(Buffer.from(await img.arrayBuffer()).equals(png)).toBe(true);
+    expect((await routes.logo.GET(req('/api/suite/org/logo'))).status).toBe(401);
+    expect((await routes.logo.DELETE(req('/api/suite/org/logo', { method: 'DELETE', headers: staff(member, { 'x-app-request': '1' }) }))).status).toBe(403);
+    expect((await routes.logo.DELETE(req('/api/suite/org/logo', { method: 'DELETE', headers: staff(admin, { 'x-app-request': '1' }) }))).status).toBe(200);
+    expect((await routes.logo.GET(req('/api/suite/org/logo', { headers: staff(member) }))).status).toBe(404);
+    // An app-seat admin (role admin) is an admin even as a plain org member.
+    expect((await (await routes.status.GET(req('/api/auth/status', { headers: staff(admin) }))).json()).role).toBe('admin');
   });
 
   it('suite events: bad signature 401; seat.revoked ends that session; tenant.suspended turns LOS off; resumed on again', async () => {

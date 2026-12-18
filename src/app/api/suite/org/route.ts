@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
  *   GET  /api/suite/org   any staff member of the org: name, slug, public link and whether it is on
  *   PUT  /api/suite/org   org admins: { slug?, publicLink?: boolean }  (X-App-Request: 1)
  * Always the signed-in person's own org (the session's orgUid): there is no org id in the request.
- * The logo upload (was Console -> LOS) comes in phase 2.
+ * The logo: /api/suite/org/logo.
  */
 async function view(orgUid: string, base: string) {
   await dbConnect();
@@ -24,6 +24,7 @@ async function view(orgUid: string, base: string) {
   return {
     name: o.name, slug: o.slug, publicLink: o.status === 'active', losOn: !!o.apps?.los,
     link: `${base}${orgBasePath(o.slug) || '/'}`, hasLogo: !!o.logo?.sha256,
+    logoPreview: o.logo?.sha256 ? `/api/suite/org/logo?v=${o.logo.sha256.slice(0, 16)}` : null,
   };
 }
 
