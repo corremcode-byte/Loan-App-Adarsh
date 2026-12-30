@@ -134,6 +134,8 @@ export interface CrmConfig {
   url: string;
   apiKey: string;
   hmacSecret?: string;
+  /** Suite mode: the per-org app-to-app headers (lib/suite/crmLink.ts: Authorization: Suite <token>, x-suite-org). */
+  extraHeaders?: Record<string, string>;
 }
 
 export function getCrmConfig(env: NodeJS.ProcessEnv = process.env): CrmConfig | null {
@@ -187,7 +189,7 @@ export async function pushToCrm(
   { fetchImpl = fetch as FetchLike, now = () => Date.now(), timeoutMs = CRM_TIMEOUT_MS }: { fetchImpl?: FetchLike; now?: () => number; timeoutMs?: number } = {}
 ): Promise<CrmPushResult> {
   const body = JSON.stringify(payload);
-  const headers: Record<string, string> = { 'Content-Type': 'application/json', 'x-api-key': config.apiKey };
+  const headers: Record<string, string> = { ...config.extraHeaders, 'Content-Type': 'application/json', 'x-api-key': config.apiKey };
   if (config.hmacSecret) {
     const ts = String(Math.floor(now() / 1000));
     headers['x-timestamp'] = ts;
@@ -283,7 +285,7 @@ export async function pushDocumentToCrm(
   { fetchImpl = fetch as FetchLike, now = () => Date.now(), timeoutMs = 30_000 }: { fetchImpl?: FetchLike; now?: () => number; timeoutMs?: number } = {}
 ): Promise<CrmDocumentPushResult> {
   const sha256 = crypto.createHash('sha256').update(doc.bytes).digest('hex');
-  const headers: Record<string, string> = { 'x-api-key': config.apiKey };
+  const headers: Record<string, string> = { ...config.extraHeaders, 'x-api-key': config.apiKey };
   if (config.hmacSecret) {
     const ts = String(Math.floor(now() / 1000));
     headers['x-timestamp'] = ts;

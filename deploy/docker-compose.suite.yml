@@ -1,0 +1,72 @@
+# LOS as a Correm Suite app on liveserver04 (owner's decision 18 Dec 2026). Self-contained: used INSTEAD of
+# docker-compose.prod.yml (that file stays for Hostinger until the move is done).
+#
+#   docker compose -p correm-los -f deploy/docker-compose.suite.yml up -d --build --wait
+#
+# - Project correm-los: the app and its own MongoDB (mongo:7.0), like on Hostinger.
+# - Host port: 127.0.0.1:7176 only (Nginx on the host serves https://los.corremadvisory.com). Check it is free first
+#   (`ss -ltnp | grep 7176`). MongoDB is never published.
+# - Networks: `internal` (this stack only) on the fixed subnet 10.210.176.0/24, and the suite's shared network
+#   `correm-suite` (created by the platform; external here), where the platform reaches LOS as
+#   http://los-gateway:3000 (the registry's internal_url = the platform catalogue's port for `los`, 3000) for org
+#   summary/export/delete/restore and suite events. Only los-app joins correm-suite; MongoDB stays on `internal`.
+# - The app listens on 3000 inside the container (as the image's own healthcheck expects); the host sees it on 7176.
+# - deploy/prod/los.env: as on Hostinger, plus SUITE_URL, SUITE_APP_ID=los, SUITE_APP_SECRET, PUBLIC_URL and
+#   SECURE_COOKIES=1 (deploy/setup-env.sh writes them from the platform's connect-suite output). Without them the app
+#   runs standalone (no staff sign-in, Console routes on), exactly as today.
+# - Data: ${CORREM_DATA_DIR:-/var/data/correm-los}/mongo (bind mount; restored there from the Hostinger mongodump).
+# Never run `docker compose down -v` here.
+name: correm-los
+
+x-health: &health
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 20s
+
+services:
+  los-mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    mem_limit: 768m
+    env_file: [prod/mongo.env]
+    volumes:
+      - ${CORREM_DATA_DIR:-/var/data/correm-los}/mongo:/data/db
+    networks:
+      internal: { aliases: ["mongo"] }
+    logging: { driver: local, options: { max-size: "5m", max-file: "2" } }
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      <<: *health
+
+  los-app:
+    build: { context: .., dockerfile: Dockerfile }
+    image: correm-los-app:${LOS_TAG:-current}
+    restart: unless-stopped
+    init: true
+    env_file: [prod/los.env]
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    ports: ["127.0.0.1:7176:3000"]
+    depends_on:
+      los-mongo: { condition: service_healthy }
+    networks:
+      internal: {}
+      correm-suite:
+        aliases: [los-gateway]
+    logging: { driver: local, options: { max-size: "5m", max-file: "2" } }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health > /dev/null || exit 1"]
+      <<: *health
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: 10.210.176.0/24
+  correm-suite:
+    name: correm-suite
+    external: true

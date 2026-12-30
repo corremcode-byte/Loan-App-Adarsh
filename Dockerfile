@@ -16,6 +16,9 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build \
  && rm -f .next/standalone/.env .next/standalone/.env.*
+# Installable app: every image gets a new service-worker version, so open tabs see "New version available".
+# (public/ is copied into the runner below; the standalone server serves public/sw.js at /sw.js.)
+RUN sed -i "s/__PWA_VERSION__/$(date -u +%Y%m%d%H%M%S)/" public/sw.js
 
 FROM node:24-alpine AS runner
 WORKDIR /app

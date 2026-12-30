@@ -442,8 +442,13 @@ describe('no route lets anyone download a stored file', () => {
       expect({ file, hits: src.match(/readDocumentForCrmPush|openDownloadStream|GridFSBucket|applicationDocuments\b/g) }).toEqual({ file, hits: null });
     }
     const libDir = path.join(__dirname, '..', 'lib');
-    const readers = fs.readdirSync(libDir).filter((f) => /readDocumentForCrmPush/.test(fs.readFileSync(path.join(libDir, f), 'utf8')));
+    const libFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? libFiles(path.join(dir, e.name)) : [path.relative(libDir, path.join(dir, e.name)).split(path.sep).join('/')]);
+    const readers = libFiles(libDir).filter((f) => /readDocumentForCrmPush/.test(fs.readFileSync(path.join(libDir, f), 'utf8')));
     expect(readers.sort()).toEqual(['crmDocumentSync.ts', 'documentStore.ts']);
+    // Raw GridFS reads: the document store, and the suite's signed org export (a backup for the suite only).
+    const gridReaders = libFiles(libDir).filter((f) => /openDownloadStream/.test(fs.readFileSync(path.join(libDir, f), 'utf8')));
+    expect(gridReaders.sort()).toEqual(['documentStore.ts', 'suite/orgdata.ts']);
   });
 
   it('the API routes are exactly the known set (none serves files)', () => {
@@ -461,7 +466,20 @@ describe('no route lets anyone download a stored file', () => {
       'api/org-logo/[slug]/route.ts',
       'api/otp/email/send/route.ts',
       'api/otp/email/verify/route.ts',
-    ]);
+      // Suite mode (src/lib/suite/): staff sign-in, org settings, the org's own logo, and the suite's signed calls. The
+      // org export carries documents to the suite's backup only; it answers 401 without the suite's signature (below).
+      'api/public/suite/events/route.ts',
+      'api/public/suite/orgs/[org]/[action]/route.ts',
+      'api/suite/apps/route.ts',
+      'api/suite/org/logo/route.ts',
+      'api/suite/org/route.ts',
+    ].concat(['api/auth/logout/route.ts', 'api/auth/sso/callback/route.ts', 'api/auth/sso/start/route.ts', 'api/auth/status/route.ts']).sort());
+  });
+
+  it('the suite org export route is signed-only (the suite signature is checked before anything is read)', () => {
+    const src = fs.readFileSync(path.join(appDir, 'api', 'public', 'suite', 'orgs', '[org]', '[action]', 'route.ts'), 'utf8');
+    expect(src.indexOf('requireSuiteSignature(request)')).toBeGreaterThan(-1);
+    expect(src.indexOf('requireSuiteSignature(request)')).toBeLessThan(src.indexOf('exportOrg('));
   });
 
   it('the org logo route reads only the org record (no application, no document store)', () => {

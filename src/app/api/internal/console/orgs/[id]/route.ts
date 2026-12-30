@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { suiteEnabled } from '@/lib/suite/config';
 import { checkConsoleSignature, isOrgUid, parseConsoleOrg, upsertConsoleOrg } from '@/lib/consoleLink';
 
 /**
@@ -9,6 +10,8 @@ import { checkConsoleSignature, isOrgUid, parseConsoleOrg, upsertConsoleOrg } fr
 const MAX_BODY = 512 * 1024;
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  // Suite mode: orgs come from the suite, the Correm Console is shut down; this route is gone.
+  if (suiteEnabled()) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const raw = await request.text();
   if (raw.length > MAX_BODY) return NextResponse.json({ error: 'Body too large' }, { status: 413 });
   const signed = checkConsoleSignature(request, raw);

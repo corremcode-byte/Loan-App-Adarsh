@@ -26,7 +26,7 @@ describe('the LOS admin panel is gone', () => {
     'src/app/api/admin',
     'src/app/api/applications/[id]/route.ts',
     'src/app/api/seed',
-    'src/app/api/auth',
+    'src/app/api/auth/[...nextauth]',
     'src/components/ApplicationTable.tsx',
     'src/components/ui/Modal.tsx',
     'src/models/Admin.ts',
@@ -37,6 +37,14 @@ describe('the LOS admin panel is gone', () => {
     'scripts/seed-admin.ts',
   ])('%s does not exist', (p) => {
     expect(exists(p)).toBe(false);
+  });
+
+  it('the only routes under /api/auth are the Correm Suite staff sign-in (suite mode only; NextAuth stays gone)', () => {
+    const files = walk(path.join(ROOT, 'src/app/api/auth')).map((f) => path.relative(ROOT, f).split(path.sep).join('/')).sort();
+    expect(files).toEqual([
+      'src/app/api/auth/logout/route.ts', 'src/app/api/auth/sso/callback/route.ts',
+      'src/app/api/auth/sso/start/route.ts', 'src/app/api/auth/status/route.ts',
+    ]);
   });
 
   it('GET /api/applications (the old admin list) answers 404', async () => {

@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
+import { suiteEnabled } from '@/lib/suite/config';
 
 /**
  * The only protection the LOS integration routes have (LOS has no admin users):
@@ -10,6 +11,9 @@ import { NextResponse } from 'next/server';
 const MIN_SECRET_LENGTH = 32;
 
 export function checkCronSecret(request: Request): NextResponse | null {
+  // Suite mode: no shared-secret back doors (owner, 18 Dec: old admin/superadmin access off). The CRM retry runs inside
+  // LOS (lib/crmRetryScheduler.ts). LOS_OPS_ROUTES=1 turns these routes on again for a planned check.
+  if (suiteEnabled() && process.env.LOS_OPS_ROUTES !== '1') return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const expected = process.env.CRM_RETRY_CRON_SECRET || '';
   if (expected.length < MIN_SECRET_LENGTH) {
     return NextResponse.json({ error: 'CRM integration routes are not configured' }, { status: 503 });
