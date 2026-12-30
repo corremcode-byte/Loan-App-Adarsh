@@ -413,7 +413,7 @@ describe('suite mode on', () => {
       expect(calls).toHaveLength(1); // reused for 4 minutes
       link.clearCrmLinkCache();
       answer = () => new Response(JSON.stringify({ error: 'This organisation does not use lendercrm' }), { status: 403 });
-      expect(await link.crmLinkFor(orgUid)).toMatchObject({ ok: false, retryable: true, error: expect.stringMatching(/both LOS and Lender CRM/) });
+      expect(await link.crmLinkFor(orgUid)).toMatchObject({ ok: false, retryable: true, error: expect.stringMatching(/both LOS and LOS Admin Login/) });
       const unlinked = crypto.randomUUID();
       await d.collection('orgs').insertOne({ _id: unlinked as never, slug: 'gamma-co', name: 'Gamma', status: 'active', apps: { los: true } });
       expect(await link.crmLinkFor(unlinked)).toMatchObject({ ok: false, retryable: true, error: expect.stringMatching(/not linked/) });

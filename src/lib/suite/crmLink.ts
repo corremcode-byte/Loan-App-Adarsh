@@ -36,7 +36,7 @@ export async function crmLinkFor(orgUid: string, { now = Date.now(), fetchImpl }
     await dbConnect();
     org = await Org.findById(orgUid, { suiteOrgId: 1, suiteDeletedAt: 1 }).lean();
   } catch {
-    return { ok: false, retryable: true, error: 'LOS could not read the org for the Lender CRM link' };
+    return { ok: false, retryable: true, error: 'LOS could not read the org for the LOS Admin Login link' };
   }
   if (!org?.suiteOrgId) return { ok: false, retryable: true, error: 'Suite: this LOS org is not linked to a Correm Suite organisation yet' };
   if (org.suiteDeletedAt) return { ok: false, retryable: false, error: "Suite: this organisation's LOS data was deleted" };
@@ -51,9 +51,9 @@ export async function crmLinkFor(orgUid: string, { now = Date.now(), fetchImpl }
     } catch (e) {
       const status = e instanceof SuiteError ? e.status : 502;
       if (status === 400 || status === 403) {
-        return { ok: false, retryable: true, error: `Suite refused the Lender CRM link for this organisation (HTTP ${status}): it needs both LOS and Lender CRM` };
+        return { ok: false, retryable: true, error: `Suite refused the LOS Admin Login link for this organisation (HTTP ${status}): it needs both LOS and LOS Admin Login` };
       }
-      return { ok: false, retryable: true, error: `Suite unreachable for the Lender CRM link (HTTP ${status})` };
+      return { ok: false, retryable: true, error: `Suite unreachable for the LOS Admin Login link (HTTP ${status})` };
     }
   }
   return { ok: true, headers: { authorization: `Suite ${hit.token}`, 'x-suite-org': String(suiteOrgId) } };
