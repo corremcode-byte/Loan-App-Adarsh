@@ -37,7 +37,7 @@ const FAQ: { q: string; a: string }[] = [
   { q: 'Which logo files can I use?', a: `PNG, JPG or WEBP, up to ${formatBytes(LOGO_MAX_BYTES)}. A square logo with a transparent or white background looks best. SVG files are not accepted.` },
   { q: 'Why can I not change the organisation name here?', a: 'The name comes from Correm Suite, so it is the same in every app. Change it in Correm Suite; LOS picks it up the next time someone signs in.' },
   { q: 'Who can change these settings?', a: 'Only the admins of your organisation in Correm Suite. Other team members can see the link and the QR code, and share them.' },
-  { q: 'Where do I see the applications?', a: 'In Lender CRM. Each application sent through your link becomes a lead there for your team to review.' },
+  { q: 'Where do I see the applications?', a: 'In LOS Admin Login. Each application sent through your link becomes a lead there for your team to review.' },
 ];
 
 type OrgLoad = { kind: 'ok'; org: OrgView } | { kind: 'signed-out' } | { kind: 'error'; error: string };
@@ -433,23 +433,23 @@ export default function StaffHome({ isAdmin, orgName, personName, suiteUrl }: { 
           {apps === null && <p role="status" className="text-sm text-muted">Checking your apps…</p>}
           {crm && (
             <div className="space-y-3">
-              <p className="text-sm text-body">Each application sent through your link becomes a lead in <strong>Lender CRM</strong>, where your team reviews it.</p>
+              <p className="text-sm text-body">Each application sent through your link becomes a lead in <strong>LOS Admin Login</strong>, where your team reviews it.</p>
               <div className="flex flex-wrap items-center gap-2">
                 <a href={crm.open_url || crm.url} className="inline-flex h-10 items-center gap-2 rounded-cu-sm bg-brand px-4 text-sm font-semibold text-white shadow-card hover:bg-brand-hover">
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" /> Open Lender CRM
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" /> Open LOS Admin Login
                 </a>
-                <Hint>Opens Lender CRM, where your applications are listed.</Hint>
+                <Hint>Opens LOS Admin Login, where your applications are listed.</Hint>
               </div>
             </div>
           )}
           {apps !== null && !crm && (
             <div className="flex flex-col items-center gap-3 rounded-cu border border-dashed border-line-strong px-4 py-8 text-center" data-testid="applications-empty">
               <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent"><Inbox className="h-6 w-6" aria-hidden="true" /></span>
-              <p className="font-semibold text-foreground">{apps === 'failed' ? 'We could not check your apps right now' : 'Lender CRM is not set up for your organisation'}</p>
+              <p className="font-semibold text-foreground">{apps === 'failed' ? 'We could not check your apps right now' : 'LOS Admin Login is not set up for your organisation'}</p>
               <p className="max-w-md text-sm text-muted">
                 {apps === 'failed'
-                  ? 'Applications from your link are saved in LOS. Open Correm Suite to find Lender CRM, where your team reviews them.'
-                  : 'Applications from your link are saved in LOS. To review them, ask your Correm Suite admin to add Lender CRM to your organisation.'}
+                  ? 'Applications from your link are saved in LOS. Open Correm Suite to find LOS Admin Login, where your team reviews them.'
+                  : 'Applications from your link are saved in LOS. To review them, ask your Correm Suite admin to add LOS Admin Login to your organisation.'}
               </p>
               <p className="max-w-md text-sm text-muted">To get applications, share your link with borrowers.</p>
               <div className="flex flex-wrap justify-center gap-2">
