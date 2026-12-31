@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
   async headers() {
     const noCache = [{ key: "Cache-Control", value: "no-cache" }];
     return [
+      // Search engines may list the home page and /emi-calculator only (owner, 31 Dec 2026). Everything else is private:
+      // the application form, staff pages, sign-in, the APIs and the pages of other organisations (/<link name>/...).
+      // Files (/_next, icons, images) carry no header.
+      { source: "/:path((?!_next/|emi-calculator$)[^.]+)", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       { source: "/sw.js", headers: noCache },
       { source: "/manifest.webmanifest", headers: [...noCache, { key: "Content-Type", value: "application/manifest+json" }] },
       { source: "/offline.html", headers: noCache },
